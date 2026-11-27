@@ -1043,9 +1043,13 @@ namespace nodetool
     {
       return get_ip_seed_nodes();
     }
-    if (m_nettype == cryptonote::FAKECHAIN || m_nettype == cryptonote::NUMISTA_TESTNET)
+    if (m_nettype == cryptonote::FAKECHAIN)
     {
       return {};
+    }
+    if (m_nettype == cryptonote::NUMISTA_TESTNET)
+    {
+      return {"79.72.95.24:48080"};
     }
     if (!m_enable_dns_seed_nodes)
     {
