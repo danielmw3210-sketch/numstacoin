@@ -364,6 +364,24 @@ bool Blockchain::init(BlockchainDB* db, const network_type nettype, bool offline
   //       hard-coded and runtime-loaded (and enforced) checkpoints.
   else
   {
+    // A pre-existing database is only usable if it belongs to this network's
+    // genesis block. Without this check a database from another chain (or one
+    // created by an incompatible build) would be opened silently and fail much
+    // later, typically mid-sync or during asset-state reconstruction.
+    if (m_nettype == NUMISTA_TESTNET)
+    {
+      block genesis;
+      CHECK_AND_ASSERT_MES(
+        generate_genesis_block(genesis, get_config(m_nettype).GENESIS_TX, get_config(m_nettype).GENESIS_NONCE),
+        false, "Failed to generate the Numista testnet genesis block for validation");
+      const crypto::hash expected_genesis = get_block_hash(genesis);
+      const crypto::hash stored_genesis = m_db->get_block_hash_from_height(0);
+      CHECK_AND_ASSERT_MES(
+        stored_genesis == expected_genesis, false,
+        "Numista testnet database genesis mismatch: stored " << stored_genesis
+          << ", expected " << expected_genesis
+          << ". The database belongs to a different chain or was created by an incompatible build.");
+    }
   }
 
   if (m_nettype != FAKECHAIN)
@@ -2477,7 +2495,7 @@ void Blockchain::get_output_key_mask_unlocked(const uint64_t& amount, const uint
 bool Blockchain::get_output_distribution(uint64_t amount, uint64_t from_height, uint64_t to_height, uint64_t &start_height, std::vector<uint64_t> &distribution, uint64_t &base) const
 {
   // rct outputs don't exist before v4
-  if (amount == 0 && m_nettype != network_type::FAKECHAIN)
+  if (amount == 0 && m_nettype != network_type::FAKECHAIN && m_nettype != network_type::NUMISTA_TESTNET)
     start_height = m_hardfork->get_earliest_ideal_height_for_version(HF_VERSION_DYNAMIC_FEE);
   else
     start_height = 0;

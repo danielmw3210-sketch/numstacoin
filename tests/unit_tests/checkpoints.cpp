@@ -182,3 +182,15 @@ TEST(checkpoints_get_nearest_checkpoint_height, returns_nearest_checkpoint_below
   ASSERT_EQ(9, cp.get_nearest_checkpoint_height(10));
   ASSERT_EQ(9, cp.get_nearest_checkpoint_height(11));
 }
+
+TEST(checkpoints_init_default_checkpoints, numista_testnet_has_no_monero_checkpoints)
+{
+  checkpoints cp;
+
+  ASSERT_TRUE(cp.init_default_checkpoints(NUMISTA_TESTNET));
+
+  // Falling through to the Monero mainnet list would make wallets reject the
+  // real Numista chain at the first checkpointed height.
+  EXPECT_TRUE(cp.get_points().empty());
+  EXPECT_TRUE(cp.get_difficulty_points().empty());
+}

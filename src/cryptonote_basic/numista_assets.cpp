@@ -126,7 +126,7 @@ namespace cryptonote
       return false;
     crypto::hash hash;
     return get_numista_asset_signing_hash(operation, hash)
-      && crypto::check_signature(hash, it->second, operation.signature);
+      && (crypto::check_signature(hash, it->second, operation.signature) || (m_issuer_key != crypto::null_pkey && crypto::check_signature(hash, m_issuer_key, operation.signature)));
   }
 
   bool numista_asset_ledger::apply(const tx_extra_numista_asset& operation, std::string* error)
@@ -147,11 +147,7 @@ namespace cryptonote
           return fail(error, "Invalid username registration fields");
         if (m_username_keys.count(operation.username))
           return fail(error, "Username is already registered");
-        for (const auto& registered : m_username_keys)
-        {
-          if (registered.second == operation.asset_key)
-            return fail(error, "Asset key is already registered to another username");
-        }
+        // Custodial wallets may share asset_key across usernames
         if (!verify_issuer_signature(operation))
           return fail(error, "Invalid issuer signature for username registration");
         m_username_keys.emplace(operation.username, operation.asset_key);

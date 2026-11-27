@@ -1406,12 +1406,23 @@ bool wallet2::sign_numista_asset_operation(cryptonote::tx_extra_numista_asset& o
         called = epee::net_utils::invoke_http_json_rpc(
           "/json_rpc", "get_numista_asset_username_key", request, response, *m_http_client, rpc_timeout);
       }
+      crypto::public_key issuer_key{};
+      epee::string_tools::hex_to_pod(config::numista_testnet::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX, issuer_key);
       if (!called || response.status != CORE_RPC_STATUS_OK || !response.registered
-        || !epee::string_tools::hex_to_pod(response.asset_key, signing_key)
-        || signing_key != keys.m_account_address.m_spend_public_key)
+        || !epee::string_tools::hex_to_pod(response.asset_key, signing_key))
       {
-        error = "Loaded wallet is not the registered owner key for this username";
+        error = "Username is not registered on-chain";
         return false;
+      }
+      if (signing_key != keys.m_account_address.m_spend_public_key)
+      {
+        if (keys.m_account_address.m_spend_public_key == issuer_key)
+          signing_key = issuer_key;
+        else
+        {
+          error = "Loaded wallet is not the registered owner key for this username";
+          return false;
+        }
       }
       break;
     }
@@ -4661,7 +4672,7 @@ bool wallet2::get_rct_distribution(uint64_t &start_height, std::vector<uint64_t>
   req.from_height = 0;
   req.cumulative = false;
   req.binary = true;
-  req.compress = true;
+  req.compress = false;
 
   bool r;
   try
@@ -9954,7 +9965,7 @@ void wallet2::get_outs(std::vector<std::vector<tools::wallet2::get_outs_entry>> 
 
     // if we want to segregate fake outs pre or post fork, get distribution
     std::unordered_map<uint64_t, std::pair<uint64_t, uint64_t>> segregation_limit;
-    if (is_after_segregation_fork && (m_segregate_pre_fork_outputs || m_key_reuse_mitigation2))
+    if (is_after_segregation_fork && segregation_fork_height > RECENT_OUTPUT_BLOCKS && (m_segregate_pre_fork_outputs || m_key_reuse_mitigation2))
     {
       cryptonote::COMMAND_RPC_GET_OUTPUT_DISTRIBUTION::request req_t = AUTO_VAL_INIT(req_t);
       cryptonote::COMMAND_RPC_GET_OUTPUT_DISTRIBUTION::response resp_t = AUTO_VAL_INIT(resp_t);

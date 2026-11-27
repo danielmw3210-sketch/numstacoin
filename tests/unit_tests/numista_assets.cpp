@@ -285,6 +285,10 @@ TEST(numista_assets, genesis_coinbase_does_not_require_a_game_fund_output)
   EXPECT_EQ(0, cryptonote::get_numista_game_fund_reward(cryptonote::NUMISTA_TESTNET, 0));
   EXPECT_EQ(config::numista_testnet::NUMISTA_GAME_FUND_REWARD,
     cryptonote::get_numista_game_fund_reward(cryptonote::NUMISTA_TESTNET, 1));
+  // Other networks must never pay (or require) a Numista game-fund output.
+  EXPECT_EQ(0, cryptonote::get_numista_game_fund_reward(cryptonote::MAINNET, 1));
+  EXPECT_EQ(0, cryptonote::get_numista_game_fund_reward(cryptonote::TESTNET, 1));
+  EXPECT_EQ(0, cryptonote::get_numista_game_fund_reward(cryptonote::STAGENET, 1));
   EXPECT_TRUE(cryptonote::has_valid_numista_game_fund_output(
     coinbase, cryptonote::NUMISTA_TESTNET, HF_VERSION_NUMISTA_ASSETS));
 }

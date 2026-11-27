@@ -43,6 +43,7 @@ set(unit_tests_sources
   crypto.cpp
   cryptonote_format_utils.cpp
   numista_assets.cpp
+  numista_network.cpp
   curve_trees.cpp
   decompose_amount_into_digits.cpp
   device.cpp

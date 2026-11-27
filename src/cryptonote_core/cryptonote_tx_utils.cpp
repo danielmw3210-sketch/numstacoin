@@ -104,10 +104,11 @@ namespace cryptonote
   //---------------------------------------------------------------
   namespace
   {
-    bool get_numista_game_fund_address(account_public_address& address)
+    bool get_numista_game_fund_address(network_type nettype, account_public_address& address)
     {
-      return epee::string_tools::hex_to_pod(config::numista_testnet::NUMISTA_GAME_FUND_SPEND_PUBLIC_KEY_HEX, address.m_spend_public_key)
-        && epee::string_tools::hex_to_pod(config::numista_testnet::NUMISTA_GAME_FUND_VIEW_PUBLIC_KEY_HEX, address.m_view_public_key)
+      const numista_game_fund_config_t& fund = get_numista_game_fund_config(nettype);
+      return epee::string_tools::hex_to_pod(fund.SPEND_PUBLIC_KEY_HEX, address.m_spend_public_key)
+        && epee::string_tools::hex_to_pod(fund.VIEW_PUBLIC_KEY_HEX, address.m_view_public_key)
         && crypto::check_key(address.m_spend_public_key)
         && crypto::check_key(address.m_view_public_key);
     }
@@ -122,10 +123,10 @@ namespace cryptonote
       return crypto::secret_key_to_public_key(secret_key, public_key);
     }
 
-    bool add_numista_game_fund_output(transaction& tx, const keypair& txkey, size_t height, uint8_t hard_fork_version)
+    bool add_numista_game_fund_output(transaction& tx, const keypair& txkey, size_t height, uint8_t hard_fork_version, network_type nettype)
     {
       account_public_address address = AUTO_VAL_INIT(address);
-      if (!get_numista_game_fund_address(address))
+      if (!get_numista_game_fund_address(nettype, address))
         return false;
 
       crypto::secret_key fund_tx_secret;
@@ -146,7 +147,7 @@ namespace cryptonote
         crypto::derive_view_tag(derivation, output_index, view_tag);
 
       tx_out output;
-      cryptonote::set_tx_out(config::numista_testnet::NUMISTA_GAME_FUND_REWARD, output_key, use_view_tags, view_tag, output);
+      cryptonote::set_tx_out(get_numista_game_fund_config(nettype).REWARD, output_key, use_view_tags, view_tag, output);
       tx.vout.push_back(std::move(output));
 
       std::vector<crypto::public_key> additional_tx_pub_keys(tx.vout.size(), txkey.pub);
@@ -158,7 +159,7 @@ namespace cryptonote
 
   uint64_t get_numista_game_fund_reward(network_type nettype, size_t height)
   {
-    return nettype == NUMISTA_TESTNET && height > 0 ? config::numista_testnet::NUMISTA_GAME_FUND_REWARD : 0;
+    return height > 0 ? get_numista_game_fund_config(nettype).REWARD : 0;
   }
 
   bool has_valid_numista_game_fund_output(const transaction& tx, network_type nettype, uint8_t hard_fork_version)
@@ -171,7 +172,7 @@ namespace cryptonote
       return true;
 
     account_public_address address = AUTO_VAL_INIT(address);
-    if (!get_numista_game_fund_address(address))
+    if (!get_numista_game_fund_address(nettype, address))
       return false;
 
     crypto::secret_key fund_tx_secret;
@@ -313,7 +314,7 @@ namespace cryptonote
     }
 
     CHECK_AND_ASSERT_MES(summary_amounts == block_reward, false, "Failed to construct miner tx, summary_amounts = " << summary_amounts << " not equal block_reward = " << block_reward);
-    if (get_numista_game_fund_reward(nettype, height) && !add_numista_game_fund_output(tx, txkey, height, hard_fork_version))
+    if (get_numista_game_fund_reward(nettype, height) && !add_numista_game_fund_output(tx, txkey, height, hard_fork_version, nettype))
     {
       LOG_PRINT_L0("Failed to construct Numista game-fund reward output");
       return false;

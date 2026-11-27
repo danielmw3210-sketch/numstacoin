@@ -131,4 +131,5 @@ const hardfork_t numista_testnet_hard_forks[] = {
   { 1, 0, 0, 1795085410 },
   { 17, 1, 0, 1795085411 },
 };
+
 const size_t num_numista_testnet_hard_forks = sizeof(numista_testnet_hard_forks) / sizeof(numista_testnet_hard_forks[0]);
