@@ -122,3 +122,5 @@ __pycache__/
 *.log
 build-win/
 build/
+
+build-win/
