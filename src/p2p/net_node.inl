@@ -1212,18 +1212,11 @@ namespace nodetool
       m_enable_dns_blocklist &= proxy_dns_leaks_allowed;
     }
 
-    if (m_nettype == cryptonote::TESTNET)
-    {
-      memcpy(&m_network_id, &::config::testnet::NETWORK_ID, 16);
-    }
-    else if (m_nettype == cryptonote::STAGENET)
-    {
-      memcpy(&m_network_id, &::config::stagenet::NETWORK_ID, 16);
-    }
-    else
-    {
-      memcpy(&m_network_id, &::config::NETWORK_ID, 16);
-    }
+    // Always derive the network ID from the selected network's configuration.
+    // A hand-written branch list here previously let NUMISTA_TESTNET fall
+    // through to Monero mainnet's NETWORK_ID, so Numista nodes advertised the
+    // wrong network identity to peers.
+    memcpy(&m_network_id, &cryptonote::get_config(m_nettype).NETWORK_ID, 16);
 
     m_config_folder = command_line::get_arg(vm, cryptonote::arg_data_dir);
     network_zone& public_zone = m_network_zones.at(epee::net_utils::zone::public_);
