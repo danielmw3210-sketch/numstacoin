@@ -1,29 +1,31 @@
-# Game integration: Numista testnet RPC
+# Game integration: Numista production RPC
 
-This is a developer reference for connecting a game backend to a
-self-operated Numista testnet node. Numista Coins is experimental; testnet
-balances and assets have no production value. There is no public Numista RPC
-host or seed-peer service configured by this repository.
+This is a developer reference for connecting a game backend to the self-operated
+Numista production chain. This repository does not configure a public RPC host
+or seed-peer service.
+
+For the Worldtycoon balance, native-supply, and GBP valuation handoff, see
+[`docs/WORLDTYCOON_NUMISTA_RPC_ADAPTER.md`](docs/WORLDTYCOON_NUMISTA_RPC_ADAPTER.md).
 
 ## Network and ports
 
-| Service | Numista testnet port | Use |
+| Service | Numista production port | Use |
 | --- | ---: | --- |
 | P2P | `48080` | Node-to-node traffic; not a game API |
 | Daemon HTTP/JSON RPC | `48081` | Chain, transaction-pool, and node methods |
 | Daemon ZMQ RPC | `48082` | Optional ZMQ interface |
 | Wallet RPC | Chosen by operator | Wallet methods; pass `--rpc-bind-port` |
 
-The daemon and wallet tools select Numista testnet by default, but explicitly
-pass `--numista-testnet` in service scripts to make the intended network
-clear. Do not pass Monero's `--testnet` or `--stagenet`; `--mainnet` selects
-Monero mainnet. The Numista testnet has no Monero seed peers: connect nodes
-explicitly with `--add-peer`.
+The daemon and wallet tools select Numista production by default. Pass
+`--numista-mainnet` explicitly in service scripts. The old
+`--numista-testnet` option remains as a compatibility alias and opens the same
+chain data. Do not pass Monero's `--testnet` or `--stagenet`; `--mainnet`
+selects Monero mainnet. Connect Numista nodes explicitly with `--add-peer`.
 
 For local development, start a daemon and send HTTP requests to loopback:
 
 ```sh
-monerod --numista-testnet --rpc-bind-ip 127.0.0.1
+monerod --numista-mainnet --rpc-bind-ip 127.0.0.1
 curl --fail-with-body --silent --show-error \
   http://127.0.0.1:48081/get_info
 ```
@@ -39,7 +41,7 @@ curl --fail-with-body --silent --show-error \
 
 Run wallet RPC separately when the game needs wallet operations. Choose and
 document its bind port (the wallet RPC port is not a Numista network
-parameter), and pass `--numista-testnet` and a daemon address such as
+parameter), and pass `--numista-mainnet` and a daemon address such as
 `http://127.0.0.1:48081`. Wallet RPC authentication is enabled by default; if
 it generates credentials, it writes them to
 `monero-wallet-rpc.<port>.login`. Keep wallet RPC loopback-only for local
@@ -236,7 +238,7 @@ private to the game backend):
 ```
 
 `register_username`, `create_asset`, and `mint` can only be signed by the
-software wallet whose spend public key matches the configured Numista testnet
+software wallet whose spend public key matches the configured Numista
 issuer key. Keep that issuer wallet's private key offline or in a protected
 signing service; never put it in the game client, backend configuration, or
 repository. A `transfer` is signed only if the loaded software wallet's spend
@@ -248,20 +250,17 @@ confirmation and reorgs from chain data.
 
 ### Game-fund block reward
 
-Numista testnet consensus adds `0.0005` coin (`500,000,000` atomic units) to
+Numista consensus adds `0.0005` coin (`500,000,000` atomic units) to
 each mined block's normal reward and pays it to the consensus-fixed game-fund
 wallet. The allocation starts with the first mined block; the genesis block
-itself is not a mined reward. The testnet genesis nonce has changed, so nodes
-must initialize a fresh testnet database before joining this chain. Do not
-reuse existing testnet data.
+itself is not a mined reward. The production selector deliberately retains the
+existing chain genesis and data. Do not initialize a fresh database for the
+existing Oracle node; back up the current chain database before upgrading.
 
-The testnet fund wallet's public spend/view keys are in
+The production fund wallet's public spend/view keys are in
 [`src/cryptonote_config.h`](src/cryptonote_config.h). Keep its spend key
-private and offline. Its Numista testnet address is
+private and offline. Its existing Numista address is
 `SbMSgsKs938Z9uQK3S7wgxXxXw3iB3L333U5HetbvXvJhK4sjRfUfxzKmMMkxhWHpTCckdLngjygRNGZ2FJghMxp2EN79dEDV`.
-The production profile contains separately generated
-fund public keys, but Numista production is not configured and has no active
-consensus reward or production address yet.
 
 ### Game backend and browser mining
 

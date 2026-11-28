@@ -143,6 +143,8 @@ namespace cryptonote
      */
     bool deinit();
 
+    network_type get_nettype() const { return m_nettype; }
+
     /**
      * @brief get a set of blockchain checkpoint hashes
      *

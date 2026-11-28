@@ -62,11 +62,12 @@ namespace cryptonote
      const size_t long_term_block_weight_window;
    };
 
-  extern const command_line::arg_descriptor<std::string, false, true, 5> arg_data_dir;
+  extern const command_line::arg_descriptor<std::string, false, true, 6> arg_data_dir;
   extern const command_line::arg_descriptor<bool, false> arg_testnet_on;
   extern const command_line::arg_descriptor<bool, false> arg_stagenet_on;
   extern const command_line::arg_descriptor<bool, false> arg_regtest_on;
   extern const command_line::arg_descriptor<bool, false> arg_numista_testnet_on;
+  extern const command_line::arg_descriptor<bool, false> arg_numista_mainnet_on;
   extern const command_line::arg_descriptor<bool, false> arg_mainnet_on;
   extern const command_line::arg_descriptor<difficulty_type> arg_fixed_difficulty;
   extern const command_line::arg_descriptor<bool> arg_offline;

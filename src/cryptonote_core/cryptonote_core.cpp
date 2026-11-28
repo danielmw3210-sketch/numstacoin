@@ -88,12 +88,17 @@ namespace cryptonote
   };
   const command_line::arg_descriptor<bool, false> arg_numista_testnet_on = {
     "numista-testnet"
-  , "Run on the isolated Numista testnet."
+  , "Compatibility alias for --numista-mainnet."
+  , false
+  };
+  const command_line::arg_descriptor<bool, false> arg_numista_mainnet_on = {
+    "numista-mainnet"
+  , "Run on the Numista production chain, preserving the existing chain data."
   , false
   };
   const command_line::arg_descriptor<bool, false> arg_mainnet_on = {
     "mainnet"
-  , "Run on Monero mainnet instead of the default Numista testnet."
+  , "Run on Monero mainnet instead of the default Numista production chain."
   , false
   };
   const command_line::arg_descriptor<bool> arg_keep_fakechain = {
@@ -106,21 +111,21 @@ namespace cryptonote
   , "Fixed difficulty used for testing."
   , 0
   };
-  const command_line::arg_descriptor<std::string, false, true, 5> arg_data_dir = {
+  const command_line::arg_descriptor<std::string, false, true, 6> arg_data_dir = {
     "data-dir"
   , "Specify data directory"
   , tools::get_default_data_dir()
-  , {{ &arg_testnet_on, &arg_stagenet_on, &arg_regtest_on, &arg_numista_testnet_on, &arg_mainnet_on }}
-  , [](std::array<bool, 5> nets, bool defaulted, std::string val)->std::string {
+  , {{ &arg_testnet_on, &arg_stagenet_on, &arg_regtest_on, &arg_numista_testnet_on, &arg_numista_mainnet_on, &arg_mainnet_on }}
+  , [](std::array<bool, 6> nets, bool defaulted, std::string val)->std::string {
       if (nets[0])
         return (boost::filesystem::path(val) / "testnet").string();
       else if (nets[1])
         return (boost::filesystem::path(val) / "stagenet").string();
       else if (nets[2])
         return (boost::filesystem::path(val) / "fake").string();
-      else if (nets[3])
+      else if (nets[3] || nets[4])
         return (boost::filesystem::path(val) / "numista-testnet").string();
-      else if (nets[4])
+      else if (nets[5])
         return val;
       return (boost::filesystem::path(val) / "numista-testnet").string();
     }
@@ -329,6 +334,7 @@ namespace cryptonote
     command_line::add_arg(desc, arg_stagenet_on);
     command_line::add_arg(desc, arg_regtest_on);
     command_line::add_arg(desc, arg_numista_testnet_on);
+    command_line::add_arg(desc, arg_numista_mainnet_on);
     command_line::add_arg(desc, arg_mainnet_on);
     command_line::add_arg(desc, arg_keep_fakechain);
     command_line::add_arg(desc, arg_fixed_difficulty);
@@ -362,11 +368,12 @@ namespace cryptonote
     const bool stagenet = command_line::get_arg(vm, arg_stagenet_on);
     const bool regtest = command_line::get_arg(vm, arg_regtest_on);
     const bool numista_testnet = command_line::get_arg(vm, arg_numista_testnet_on);
+    const bool numista_mainnet = command_line::get_arg(vm, arg_numista_mainnet_on);
     const bool mainnet = command_line::get_arg(vm, arg_mainnet_on);
-    if (testnet + stagenet + regtest + numista_testnet + mainnet > 1)
+    if (testnet + stagenet + regtest + numista_testnet + numista_mainnet + mainnet > 1)
       throw std::runtime_error("More than one network type argument was specified");
     return testnet ? TESTNET : stagenet ? STAGENET : regtest ? FAKECHAIN
-      : mainnet ? MAINNET : NUMISTA_TESTNET;
+      : mainnet ? MAINNET : NUMISTA_MAINNET;
   }
   //-----------------------------------------------------------------------------------------------
   bool core::handle_command_line(const boost::program_options::variables_map& vm)

@@ -1583,7 +1583,7 @@ namespace cryptonote
     uint64_t fee = 0;
     
     //baseline empty block
-    if (!get_block_reward(median_weight, total_weight, already_generated_coins, best_coinbase, version))
+    if (!get_block_reward(median_weight, total_weight, already_generated_coins, best_coinbase, version, m_blockchain.get_nettype()))
     {
       MERROR("Failed to get block reward for empty block");
       return false;
@@ -1657,7 +1657,7 @@ namespace cryptonote
         // stop including more tx. If overpicking, set `tentative_break`, which
         // will trigger a re-calculation of `max_total_weight` next loop.
         uint64_t block_reward;
-        if(!get_block_reward(median_weight, total_weight + meta.weight, already_generated_coins, block_reward, version))
+        if(!get_block_reward(median_weight, total_weight + meta.weight, already_generated_coins, block_reward, version, m_blockchain.get_nettype()))
         {
           block_reward = 0;
           tentative_break = true;

@@ -437,7 +437,7 @@ bool t_command_parser_executor::start_mining(const std::vector<std::string>& arg
   }
   if (nettype != cryptonote::MAINNET)
   {
-    const char *network_name = nettype == cryptonote::NUMISTA_TESTNET ? "Numista testnet"
+    const char *network_name = nettype == cryptonote::NUMISTA_TESTNET ? "Numista mainnet"
       : nettype == cryptonote::TESTNET ? "testnet" : "stagenet";
     std::cout << "Mining to a " << network_name << " address, make sure this is intentional!" << std::endl;
   }

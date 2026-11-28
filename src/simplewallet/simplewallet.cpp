@@ -3229,7 +3229,7 @@ simple_wallet::simple_wallet()
                            tr("Transfer <address> <amount>. If the parameter \"index=<N1>[,<N2>,...]\" is specified, the wallet uses outputs received by addresses of those indices. If omitted, the wallet randomly chooses address indices to be used. In any case, it tries its best not to combine outputs across multiple addresses. <priority> is the priority of the transaction. The higher the priority, the higher the transaction fee. Valid values in priority order (from lowest to highest) are: unimportant, normal, elevated, priority. If omitted, the default value (see the command \"set priority\") is used. <ring_size> is the number of inputs to include for untraceability. Multiple payments can be made at once by adding URI_2 or <address_2> <amount_2> etcetera (before the payment ID, if it's included). The \"subtractfeefrom=\" list allows you to choose which destinations to fund the tx fee from instead of the change output. The fee will be split across the chosen destinations proportionally equally. For example, to make 3 transfers where the fee is taken from the first and third destinations, one could do: \"transfer <addr1> 3 <addr2> 0.5 <addr3> 1 subtractfeefrom=0,2\". Let's say the tx fee is 0.1. The balance would drop by exactly 4.5 XMR including fees, and addr1 & addr3 would receive 2.925 & 0.975 XMR, respectively. Use \"subtractfeefrom=all\" to spread the fee across all destinations."));
   m_cmd_binder.set_handler("numista_asset", boost::bind(&simple_wallet::on_command, this, &simple_wallet::numista_asset, _1),
                            tr("numista_asset <register_username|create_asset|mint|transfer> ..."),
-                           tr("Create a signed Numista testnet asset operation. Issuer actions require the configured issuer wallet; transfers require the registered owner wallet."));
+                           tr("Create a signed Numista mainnet asset operation. Issuer actions require the configured issuer wallet; transfers require the registered owner wallet."));
   m_cmd_binder.set_handler("sweep_unmixable",
                            boost::bind(&simple_wallet::on_command, this, &simple_wallet::sweep_unmixable, _1),
                            tr("Send all unmixable outputs to yourself with ring_size 1"));
@@ -4786,7 +4786,7 @@ bool simple_wallet::try_connect_to_daemon(bool silent, uint32_t* version)
         fail_msg_writer() << tr("wallet failed to connect to daemon: ") << m_wallet->get_daemon_address() << ". " <<
           boost::format(tr("Daemon either is not started or the wrong port, wrong daemon login credentials or wrong proxy was passed. "
           "Please make sure a %sdaemon is running or change the daemon settings using the 'set_daemon' command."))
-            % (m_wallet->nettype() == NUMISTA_TESTNET ? "Numista testnet "
+            % (m_wallet->nettype() == NUMISTA_TESTNET ? "Numista mainnet "
               : m_wallet->nettype() == TESTNET ? "testnet " : m_wallet->nettype() == STAGENET ? "stagenet " : "");
     }
     return false;
@@ -6630,7 +6630,7 @@ void simple_wallet::check_for_inactivity_lock(bool user)
         tools::msg_writer() << tr("Filename: ") << m_wallet->get_wallet_file();
         tools::msg_writer() << tr("Network type: ") << (
           m_wallet->nettype() == cryptonote::TESTNET ? tr("Testnet") :
-          m_wallet->nettype() == cryptonote::NUMISTA_TESTNET ? tr("Numista testnet")
+          m_wallet->nettype() == cryptonote::NUMISTA_TESTNET ? tr("Numista mainnet")
           : m_wallet->nettype() == cryptonote::STAGENET ? tr("Stagenet")
           : m_wallet->nettype() == cryptonote::TESTNET ? tr("Testnet") : tr("Mainnet")
         );
@@ -10275,7 +10275,7 @@ bool simple_wallet::wallet_info(const std::vector<std::string> &args)
   message_writer() << tr("Wallet Type: ") << type;
   message_writer() << tr("Network type: ") << (
     m_wallet->nettype() == cryptonote::TESTNET ? tr("Testnet") :
-    m_wallet->nettype() == cryptonote::NUMISTA_TESTNET ? tr("Numista testnet")
+    m_wallet->nettype() == cryptonote::NUMISTA_TESTNET ? tr("Numista mainnet")
     : m_wallet->nettype() == cryptonote::STAGENET ? tr("Stagenet")
     : m_wallet->nettype() == cryptonote::TESTNET ? tr("Testnet") : tr("Mainnet"));
   message_writer() << tr("Daemon-Address: ") << m_wallet->get_daemon_address();
@@ -10691,7 +10691,8 @@ bool simple_wallet::show_transfer(const std::vector<std::string> &args)
       {
         uint64_t bh = std::max(pd.m_unlock_time, pd.m_block_height + CRYPTONOTE_DEFAULT_TX_SPENDABLE_AGE);
         const uint64_t confirmations = last_block_height > pd.m_block_height ? last_block_height - pd.m_block_height : 0;
-        constexpr uint64_t reference_reward = FINAL_SUBSIDY_PER_MINUTE * (DIFFICULTY_TARGET_V2 / 60);
+        const uint64_t reference_reward = (m_wallet->nettype() == cryptonote::NUMISTA_MAINNET
+          ? NUMISTA_FINAL_SUBSIDY_PER_MINUTE : FINAL_SUBSIDY_PER_MINUTE) * (DIFFICULTY_TARGET_V2 / 60);
         const uint64_t suggested_threshold = pd.m_amount / reference_reward + (pd.m_amount % reference_reward != 0);
         if (bh >= last_block_height)
           success_msg_writer() << "Locked: " << (bh - last_block_height) << " blocks to unlock";

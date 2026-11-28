@@ -48,7 +48,8 @@ enum NetworkType : uint8_t {
     MAINNET = 0,
     TESTNET,
     STAGENET,
-    NUMISTA_TESTNET = 4
+    NUMISTA_MAINNET = 4,
+    NUMISTA_TESTNET = NUMISTA_MAINNET
 };
 
     namespace Utils {
@@ -481,7 +482,8 @@ struct Wallet
     bool mainnet() const { return nettype() == MAINNET; }
     bool testnet() const { return nettype() == TESTNET; }
     bool stagenet() const { return nettype() == STAGENET; }
-    bool numistaTestnet() const { return nettype() == NUMISTA_TESTNET; }
+    bool numistaMainnet() const { return nettype() == NUMISTA_MAINNET; }
+    bool numistaTestnet() const { return numistaMainnet(); }
     //! returns current hard fork info
     virtual void hardForkInfo(uint8_t &version, uint64_t &earliest_height) const = 0;
     //! check if hard fork rules should be used
@@ -1188,7 +1190,7 @@ struct WalletManager
     virtual Wallet * createWallet(const std::string &path, const std::string &password, const std::string &language, NetworkType nettype, uint64_t kdf_rounds = 1) = 0;
     Wallet * createWallet(const std::string &path, const std::string &password, const std::string &language)
     {
-        return createWallet(path, password, language, NUMISTA_TESTNET);
+        return createWallet(path, password, language, NUMISTA_MAINNET);
     }
     Wallet * createWallet(const std::string &path, const std::string &password, const std::string &language, bool testnet)      // deprecated
     {
@@ -1207,7 +1209,7 @@ struct WalletManager
     virtual Wallet * openWallet(const std::string &path, const std::string &password, NetworkType nettype, uint64_t kdf_rounds = 1, WalletListener * listener = nullptr) = 0;
     Wallet * openWallet(const std::string &path, const std::string &password)
     {
-        return openWallet(path, password, NUMISTA_TESTNET);
+        return openWallet(path, password, NUMISTA_MAINNET);
     }
     Wallet * openWallet(const std::string &path, const std::string &password, bool testnet)     // deprecated
     {
@@ -1226,7 +1228,7 @@ struct WalletManager
      * \return                Wallet instance (Wallet::status() needs to be called to check if recovered successfully)
      */
     virtual Wallet * recoveryWallet(const std::string &path, const std::string &password, const std::string &mnemonic,
-                                    NetworkType nettype = NUMISTA_TESTNET, uint64_t restoreHeight = 0, uint64_t kdf_rounds = 1,
+                                    NetworkType nettype = NUMISTA_MAINNET, uint64_t restoreHeight = 0, uint64_t kdf_rounds = 1,
                                     const std::string &seed_offset = {}) = 0;
     Wallet * recoveryWallet(const std::string &path, const std::string &password, const std::string &mnemonic,
                                     bool testnet, uint64_t restoreHeight = 0)           // deprecated
@@ -1246,7 +1248,7 @@ struct WalletManager
     virtual Wallet * recoveryWallet(const std::string &path, const std::string &mnemonic, NetworkType nettype, uint64_t restoreHeight = 0) = 0;
     Wallet * recoveryWallet(const std::string &path, const std::string &mnemonic)
     {
-        return recoveryWallet(path, mnemonic, NUMISTA_TESTNET);
+        return recoveryWallet(path, mnemonic, NUMISTA_MAINNET);
     }
     Wallet * recoveryWallet(const std::string &path, const std::string &mnemonic, bool testnet, uint64_t restoreHeight = 0)         // deprecated
     {

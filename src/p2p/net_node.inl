@@ -563,7 +563,8 @@ namespace nodetool
     bool testnet = command_line::get_arg(vm, cryptonote::arg_testnet_on);
     bool stagenet = command_line::get_arg(vm, cryptonote::arg_stagenet_on);
     bool regtest = command_line::get_arg(vm, cryptonote::arg_regtest_on);
-    bool numista_testnet = command_line::get_arg(vm, cryptonote::arg_numista_testnet_on);
+    bool numista_testnet = command_line::get_arg(vm, cryptonote::arg_numista_testnet_on)
+      || command_line::get_arg(vm, cryptonote::arg_numista_mainnet_on);
     bool mainnet = command_line::get_arg(vm, cryptonote::arg_mainnet_on);
     const bool pad_txs = command_line::get_arg(vm, arg_pad_transactions);
     m_nettype = testnet ? cryptonote::TESTNET : stagenet ? cryptonote::STAGENET

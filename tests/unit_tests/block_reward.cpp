@@ -67,6 +67,28 @@ namespace
     TEST_ALREADY_GENERATED_COINS(MONEY_SUPPLY - ((2 << 20) - 1), FINAL_SUBSIDY_PER_MINUTE);
   }
 
+  TEST_F(block_reward_and_already_generated_coins, raises_numista_tail_when_monero_curve_reaches_03_per_minute)
+  {
+    const uint64_t monero_tail_reward = FINAL_SUBSIDY_PER_MINUTE * 2;
+    const uint64_t emission_speed_factor = EMISSION_SPEED_FACTOR_PER_MINUTE - 1;
+    const uint64_t generated_at_monero_tail =
+      MONEY_SUPPLY - (monero_tail_reward << emission_speed_factor);
+
+    uint64_t reward_at_monero_tail = 0;
+    ASSERT_TRUE(get_block_reward(
+      0, 0, generated_at_monero_tail, reward_at_monero_tail, 2, NUMISTA_MAINNET));
+    EXPECT_EQ(reward_at_monero_tail, monero_tail_reward);
+
+    uint64_t reward_after_monero_tail = 0;
+    ASSERT_TRUE(get_block_reward(
+      0, 0, generated_at_monero_tail + 1, reward_after_monero_tail, 2, NUMISTA_MAINNET));
+    EXPECT_EQ(reward_after_monero_tail, NUMISTA_FINAL_SUBSIDY_PER_MINUTE * 2);
+
+    uint64_t monero_reward_after_tail = 0;
+    ASSERT_TRUE(get_block_reward(0, 0, generated_at_monero_tail + 1, monero_reward_after_tail, 2, MAINNET));
+    EXPECT_EQ(monero_reward_after_tail, monero_tail_reward);
+  }
+
   TEST_F(block_reward_and_already_generated_coins, handles_max)
   {
     TEST_ALREADY_GENERATED_COINS(MONEY_SUPPLY - ((1 << 20) + 1), FINAL_SUBSIDY_PER_MINUTE);

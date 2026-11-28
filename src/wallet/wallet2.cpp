@@ -267,20 +267,21 @@ struct options {
   const command_line::arg_descriptor<bool> daemon_ssl_allow_chained = {"daemon-ssl-allow-chained", tools::wallet2::tr("Allow user (via --daemon-ssl-ca-certificates) chain certificates for daemon RPC"), false};
   const command_line::arg_descriptor<bool> testnet = {"testnet", tools::wallet2::tr("For testnet. Daemon must also be launched with --testnet flag"), false};
   const command_line::arg_descriptor<bool> stagenet = {"stagenet", tools::wallet2::tr("For stagenet. Daemon must also be launched with --stagenet flag"), false};
-  const command_line::arg_descriptor<bool> numista_testnet = {"numista-testnet", tools::wallet2::tr("For the isolated Numista testnet. Daemon must also be launched with --numista-testnet"), false};
+  const command_line::arg_descriptor<bool> numista_testnet = {"numista-testnet", tools::wallet2::tr("Compatibility alias for --numista-mainnet"), false};
+  const command_line::arg_descriptor<bool> numista_mainnet = {"numista-mainnet", tools::wallet2::tr("For the Numista production chain. Daemon must also be launched with --numista-mainnet"), false};
   const command_line::arg_descriptor<bool> mainnet = {"mainnet", tools::wallet2::tr("For Monero mainnet. Daemon must also be launched with --mainnet"), false};
-  const command_line::arg_descriptor<std::string, false, true, 4> shared_ringdb_dir = {
+  const command_line::arg_descriptor<std::string, false, true, 5> shared_ringdb_dir = {
     "shared-ringdb-dir", tools::wallet2::tr("Set shared ring database path"),
     get_default_ringdb_path(),
-    {{ &testnet, &stagenet, &numista_testnet, &mainnet }},
-    [](std::array<bool, 4> selected_networks, bool defaulted, std::string val)->std::string {
+    {{ &testnet, &stagenet, &numista_testnet, &numista_mainnet, &mainnet }},
+    [](std::array<bool, 5> selected_networks, bool defaulted, std::string val)->std::string {
       if (selected_networks[0])
         return (boost::filesystem::path(val) / "testnet").string();
       else if (selected_networks[1])
         return (boost::filesystem::path(val) / "stagenet").string();
-      else if (selected_networks[2])
+      else if (selected_networks[2] || selected_networks[3])
         return (boost::filesystem::path(val) / "numista-testnet").string();
-      else if (selected_networks[3])
+      else if (selected_networks[4])
         return val;
       return defaulted ? (boost::filesystem::path(val) / "numista-testnet").string() : val;
     }
@@ -357,10 +358,11 @@ std::unique_ptr<tools::wallet2> make_basic(const boost::program_options::variabl
 {
   const bool testnet = command_line::get_arg(vm, opts.testnet);
   const bool stagenet = command_line::get_arg(vm, opts.stagenet);
-  const bool numista_testnet = command_line::get_arg(vm, opts.numista_testnet);
+  const bool numista_mainnet = command_line::get_arg(vm, opts.numista_testnet)
+    || command_line::get_arg(vm, opts.numista_mainnet);
   const bool mainnet = command_line::get_arg(vm, opts.mainnet);
   const network_type nettype = testnet ? TESTNET : stagenet ? STAGENET
-    : numista_testnet ? NUMISTA_TESTNET : mainnet ? MAINNET : NUMISTA_TESTNET;
+    : numista_mainnet ? NUMISTA_TESTNET : mainnet ? MAINNET : NUMISTA_TESTNET;
   const uint64_t kdf_rounds = command_line::get_arg(vm, opts.kdf_rounds);
   THROW_WALLET_EXCEPTION_IF(kdf_rounds == 0, tools::error::wallet_internal_error, "KDF rounds must not be 0");
 
@@ -597,10 +599,11 @@ std::pair<std::unique_ptr<tools::wallet2>, tools::password_container> generate_f
 {
   const bool testnet = command_line::get_arg(vm, opts.testnet);
   const bool stagenet = command_line::get_arg(vm, opts.stagenet);
-  const bool numista_testnet = command_line::get_arg(vm, opts.numista_testnet);
+  const bool numista_mainnet = command_line::get_arg(vm, opts.numista_testnet)
+    || command_line::get_arg(vm, opts.numista_mainnet);
   const bool mainnet = command_line::get_arg(vm, opts.mainnet);
   const network_type nettype = testnet ? TESTNET : stagenet ? STAGENET
-    : numista_testnet ? NUMISTA_TESTNET : mainnet ? MAINNET : NUMISTA_TESTNET;
+    : numista_mainnet ? NUMISTA_TESTNET : mainnet ? MAINNET : NUMISTA_TESTNET;
 
   /* GET_FIELD_FROM_JSON_RETURN_ON_ERROR Is a generic macro that can return
   false. Gcc will coerce this into unique_ptr(nullptr), but clang correctly
@@ -1363,7 +1366,8 @@ bool wallet2::has_stagenet_option(const boost::program_options::variables_map& v
 
 bool wallet2::has_numista_testnet_option(const boost::program_options::variables_map& vm)
 {
-  return command_line::get_arg(vm, options().numista_testnet);
+  return command_line::get_arg(vm, options().numista_testnet)
+    || command_line::get_arg(vm, options().numista_mainnet);
 }
 
 bool wallet2::sign_numista_asset_operation(cryptonote::tx_extra_numista_asset& operation, std::string& error) const
@@ -1371,7 +1375,7 @@ bool wallet2::sign_numista_asset_operation(cryptonote::tx_extra_numista_asset& o
   error.clear();
   if (m_nettype != cryptonote::NUMISTA_TESTNET)
   {
-    error = "Numista asset operations are only available on Numista testnet";
+    error = "Numista asset operations are only available on Numista mainnet";
     return false;
   }
   if (watch_only() || key_on_device())
@@ -1388,10 +1392,10 @@ bool wallet2::sign_numista_asset_operation(cryptonote::tx_extra_numista_asset& o
     case cryptonote::numista_asset_action::create_asset:
     case cryptonote::numista_asset_action::mint:
       if (!epee::string_tools::hex_to_pod(
-          config::numista_testnet::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX, signing_key)
+          config::numista_production::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX, signing_key)
         || keys.m_account_address.m_spend_public_key != signing_key)
       {
-        error = "This wallet is not the configured Numista testnet asset issuer";
+        error = "This wallet is not the configured Numista mainnet asset issuer";
         return false;
       }
       break;
@@ -1407,7 +1411,7 @@ bool wallet2::sign_numista_asset_operation(cryptonote::tx_extra_numista_asset& o
           "/json_rpc", "get_numista_asset_username_key", request, response, *m_http_client, rpc_timeout);
       }
       crypto::public_key issuer_key{};
-      epee::string_tools::hex_to_pod(config::numista_testnet::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX, issuer_key);
+      epee::string_tools::hex_to_pod(config::numista_production::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX, issuer_key);
       if (!called || response.status != CORE_RPC_STATUS_OK || !response.registered
         || !epee::string_tools::hex_to_pod(response.asset_key, signing_key))
       {
@@ -1498,6 +1502,7 @@ void wallet2::init_options(boost::program_options::options_description& desc_par
   command_line::add_arg(desc_params, opts.testnet);
   command_line::add_arg(desc_params, opts.stagenet);
   command_line::add_arg(desc_params, opts.numista_testnet);
+  command_line::add_arg(desc_params, opts.numista_mainnet);
   command_line::add_arg(desc_params, opts.mainnet);
   command_line::add_arg(desc_params, opts.shared_ringdb_dir);
   command_line::add_arg(desc_params, opts.kdf_rounds);
@@ -5560,9 +5565,9 @@ bool wallet2::load_keys_buf(const std::string& keys_buf, const epee::wipeable_st
     THROW_WALLET_EXCEPTION_IF(static_cast<uint8_t>(m_nettype) != field_nettype, error::wallet_internal_error,
     (boost::format("%s wallet cannot be opened as %s wallet")
     % (field_nettype == MAINNET ? "Mainnet" : field_nettype == TESTNET ? "Testnet"
-      : field_nettype == STAGENET ? "Stagenet" : field_nettype == NUMISTA_TESTNET ? "Numista testnet" : "Unknown")
+      : field_nettype == STAGENET ? "Stagenet" : field_nettype == NUMISTA_TESTNET ? "Numista mainnet" : "Unknown")
     % (m_nettype == MAINNET ? "mainnet" : m_nettype == TESTNET ? "testnet"
-      : m_nettype == STAGENET ? "stagenet" : "Numista testnet")).str());
+      : m_nettype == STAGENET ? "stagenet" : "Numista mainnet")).str());
     GET_FIELD_FROM_JSON_RETURN_ON_ERROR(json, segregate_pre_fork_outputs, int, Int, false, true);
     m_segregate_pre_fork_outputs = field_segregate_pre_fork_outputs;
     GET_FIELD_FROM_JSON_RETURN_ON_ERROR(json, key_reuse_mitigation2, int, Int, false, true);

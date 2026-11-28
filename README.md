@@ -20,64 +20,45 @@ collectible and fungible supply rules and signs a canonical, domain-separated
 encoding. The public payload uses game usernames and dedicated asset keys,
 not Monero wallet addresses.
 
-Consensus validation is wired for a future hard-fork activation at block
-version 17. A separate Numista testnet profile now uses an isolated network ID,
-address prefixes, ports, data directory, genesis nonce, and hard-fork schedule;
-version 17 activates at block height 1 on that network only. The profile uses
-the existing testnet genesis transaction with a distinct nonce. The Numista
-testnet has a dedicated issuer public key configured for test operations; its
-matching private scalar is stored outside the repository in the local session
-files directory. It is for testnet only and must never be reused on production.
-Asset state is reconstructed from canonical blocks at startup and
-updated/reverted as blocks are added, popped, and reorganized; it is not stored
-in a separate database.
-There is not yet a Numista-specific asset RPC endpoint or wallet command. Do
-not use this prototype as proof of ownership or submit asset operations to a
-production network.
+Consensus validation activates version 17 on the Numista chain. The production
+profile deliberately retains the existing chain identity and state: genesis,
+network ID, address prefixes, ports, issuer/game-fund public keys, and the
+existing 1,800-block history. This promotes all existing balances and assets
+into production. The old `--numista-testnet` option is retained as a
+compatibility alias; both selectors use the existing Numista data directory.
+The Numista-specific asset daemon RPC and wallet commands are implemented.
+Asset state is reconstructed from canonical blocks at startup and updated or
+reverted as blocks are added, popped, and reorganized.
 
-Run the daemon and wallet with `--numista-testnet` to select this isolated
-network. The daemon and wallet CLI now default to Numista testnet when no
-network flag is supplied; Monero mainnet requires the explicit `--mainnet`
-flag:
+Run the daemon and wallet with `--numista-mainnet` to select the Numista
+production chain. With no network flag, the tools also default to Numista.
+Monero mainnet is separate and requires the explicit `--mainnet` flag:
 
 ```sh
 monerod
 monero-wallet-cli --daemon-address 127.0.0.1:48081
 ```
 
-The `--numista-testnet` flag may also be used explicitly. Do not combine
-network flags. Existing Monero testnet and stagenet remain explicitly
-selectable with `--testnet` and `--stagenet`; regtest remains selectable with
-`--regtest`. Numista testnet has no Monero DNS or fallback seed peers configured;
-it will not automatically connect to Monero peers. Connect testnet nodes
-explicitly with `--add-peer` until Numista seed infrastructure is set up. The
-Numista testnet issuer key is fixed by consensus in
-`config::numista_testnet::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX`. Keep the
-corresponding private scalar outside the source tree; never reuse it on
-production.
+Do not combine network flags. Monero testnet, stagenet, and regtest remain
+selectable with `--testnet`, `--stagenet`, and `--regtest`. Numista has no
+Monero DNS or fallback seed peers; connect nodes explicitly with `--add-peer`.
+The historical `numista-testnet` data directory is intentionally retained to
+preserve the existing chain database.
 
-## Future production network parameters
-
-An isolated production parameter profile is reserved in
-`src/cryptonote_config_numista_production.h`. It is deliberately marked
-unconfigured and is not selectable by the daemon or wallet. Production address
-prefixes, ports, network ID, genesis data, asset activation height, and issuer
-key are unset; do not copy Monero or testnet values into this profile as final
-production settings.
-
-Only complete and review this profile after the Numista testnet is operational
-and has passed its consensus, upgrade, restart, and reorganization testing.
-Until then, the existing Monero network configurations and activation schedules
-remain unchanged.
+The native emission curve remains unchanged until its normal Monero emission
+calculation reaches the 0.3 NUM/minute tail. From that point, Numista's tail
+floor is 2 NUM/minute (4 NUM per 120-second block); Monero retains its 0.3
+NUM/minute floor.
 
 ## Project status
 
-This project is under active development. Do not use it to store value or run
-production game services. A distinct network, coin parameters, game-asset
-consensus enforcement, and integration with the game backend still need to be
-designed and implemented.
+The production profile is configured to continue the existing chain, but this
+change has not been built or validated with a full test run. Back up the
+existing database and verify both nodes agree on height and tip before
+production use. Mainnet activation and game-backend deployment still require
+operational validation.
 
-For current Numista testnet RPC connectivity and the implemented endpoint
+For current Numista RPC connectivity and the implemented endpoint
 list, see the [game developer guide](gamedev.md).
 
 ## Roadmap
@@ -88,14 +69,12 @@ list, see the [game developer guide](gamedev.md).
    make asset state consistent across startup, block application, and chain
    reorganizations. The code path is implemented; Codespaces compilation and
    end-to-end consensus tests remain pending.
-3. Configure and validate the isolated Numista testnet. Its network profile,
-   version-17 activation, and test issuer key are in place; run consensus,
-   restart, and reorganization tests before calling it operational.
-   Production parameters must not be inferred from Monero or testnet.
-4. Add node and wallet RPC methods and CLI commands for asset registration,
-   creation, minting, transfer, and querying.
-5. Connect the game backend and test the full protocol on the devnet before
-   considering a production launch.
+3. Build and validate the production selector and reward boundary on the
+   existing chain database; test restart and reorganization handling.
+4. Configure the Worldtycoon backend to use `--numista-mainnet` and reconcile
+   game-asset and native wallet balances against the daemon.
+5. Complete operational monitoring, backup, and recovery checks before
+   production launch.
 
 ## Build from source
 
@@ -118,6 +97,9 @@ suite:
 ```sh
 make release-test
 ```
+
+For the full build, test, and local testnet command reference, see
+[`commands.md`](commands.md).
 
 ## Code and licensing
 

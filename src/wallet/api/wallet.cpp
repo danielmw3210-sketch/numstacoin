@@ -116,7 +116,7 @@ namespace {
         dir /= "testnet";
       else if (nettype == cryptonote::STAGENET)
         dir /= "stagenet";
-      else if (nettype == cryptonote::NUMISTA_TESTNET)
+      else if (nettype == cryptonote::NUMISTA_MAINNET)
         dir /= "numista-testnet";
       return dir.string();
     }

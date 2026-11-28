@@ -2,9 +2,10 @@
 
 ## Required next work
 
-The Numista testnet asset APIs and game-fund consensus reward are implemented,
-but the current changes have not yet passed a complete build and test run. Do
-not call the testnet operational or publish a Windows executable until these
+The Numista asset APIs and game-fund consensus reward are implemented, and the
+production profile now continues the existing chain identity and database.
+The current changes have not yet passed a complete build and test run. Do not
+call the release operational or publish a Windows executable until these
 steps have completed successfully:
 
 1. In Codespaces, initialize the repository submodules and configure a clean
@@ -12,7 +13,7 @@ steps have completed successfully:
 2. Build the project and run the complete CTest suite, including the
    `numista_assets` unit tests. Fix failures caused by this fork, then repeat
    the full build and test commands. Report any unrelated baseline failures.
-3. Check Numista testnet startup, fresh genesis creation, restart/reopen,
+3. Check Numista mainnet startup using the preserved database, restart/reopen,
    version-17 activation, game-fund reward validation, and asset-ledger
    rollback/reorganization behavior. Record that the test issuer private key
    is not in the repository.
@@ -21,9 +22,9 @@ steps have completed successfully:
    a Windows build runner. Do not label a Linux binary or an untested build as
    the Windows release.
 5. Verify the resulting PE files and run each executable's `--version` and
-   `--help` checks. Confirm that a launch with no network option selects
-   Numista testnet, uses the Numista data directory and ports, and does not
-   use Monero seed peers. Confirm that Monero mainnet requires `--mainnet`.
+   `--help` checks. Confirm that `--numista-mainnet` selects the Numista
+   production chain and preserves the existing data directory. Confirm that
+   Monero mainnet remains separately selected with `--mainnet`.
 6. Report exact build/test commands, outcomes, and the paths of the resulting
    Windows executables. Keep generated binaries and build trees out of source
    control unless explicitly requested.
@@ -42,17 +43,15 @@ steps have completed successfully:
 
 ## Network and key safety
 
-- Numista testnet is a separate network. Do not change Monero mainnet, testnet,
-  or stagenet parameters to implement Numista behavior.
-- The default daemon and wallet network is Numista testnet. Monero mainnet is
-  explicitly selected with `--mainnet`.
-- Keep the Numista testnet issuer public key consensus-fixed. Never commit or
-  print the corresponding private scalar, and never reuse it on production.
-- Numista testnet adds a `0.0005` coin game-fund reward to mined blocks. The
-  genesis nonce was changed; existing testnet databases must be reinitialized.
-- Production network parameters remain intentionally unset. Do not invent
-  production genesis, activation, address-prefix, port, or issuer-key values.
-- Asset daemon RPCs and wallet CLI/RPC operations are implemented. The
-  production profile's separate fund keys are not active until production
-  network parameters are configured. Do not describe the prototype as
-  production-ready or as a complete NFT system.
+- Numista production retains the former testnet chain identity and values.
+  Do not reset or replace the existing database; `--numista-testnet` remains
+  only as a compatibility alias for `--numista-mainnet`.
+- Monero mainnet, testnet, and stagenet parameters remain independent.
+- Keep all private signing keys out of the source tree. Public issuer and
+  game-fund keys are consensus-fixed in the production profile.
+- The existing emission curve is preserved until its normal Monero calculation
+  reaches the 0.3 NUM/minute tail; Numista then uses a 2 NUM/minute floor while
+  Monero retains its 0.3 NUM/minute floor.
+- Asset daemon RPCs and wallet CLI/RPC operations are implemented. Do not
+  describe the release as operational until the modified code has built and
+  passed consensus and restart/reorganization tests.

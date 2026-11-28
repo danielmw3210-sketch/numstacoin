@@ -166,14 +166,15 @@ namespace
     return pwd_container;
   }
   //------------------------------------------------------------------------------------------------------------------------------
-  void set_confirmations(tools::wallet_rpc::transfer_entry &entry, uint64_t blockchain_height, uint64_t unlock_time)
+  void set_confirmations(tools::wallet_rpc::transfer_entry &entry, uint64_t blockchain_height, uint64_t unlock_time, cryptonote::network_type nettype)
   {
     if (entry.height >= blockchain_height || (entry.height == 0 && (!strcmp(entry.type.c_str(), "pending") || !strcmp(entry.type.c_str(), "pool"))))
       entry.confirmations = 0;
     else
       entry.confirmations = blockchain_height - entry.height;
 
-    constexpr uint64_t reference_reward = FINAL_SUBSIDY_PER_MINUTE * (DIFFICULTY_TARGET_V2 / 60);
+    const uint64_t reference_reward = (nettype == cryptonote::NUMISTA_MAINNET
+      ? NUMISTA_FINAL_SUBSIDY_PER_MINUTE : FINAL_SUBSIDY_PER_MINUTE) * (DIFFICULTY_TARGET_V2 / 60);
     entry.suggested_confirmations_threshold = entry.amount / reference_reward + (entry.amount % reference_reward != 0);
 
     if (unlock_time < CRYPTONOTE_MAX_BLOCK_NUMBER)
@@ -547,7 +548,7 @@ namespace tools
     entry.subaddr_index = pd.m_subaddr_index;
     entry.subaddr_indices.push_back(pd.m_subaddr_index);
     entry.address = m_wallet->get_subaddress_as_str(pd.m_subaddr_index);
-    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_unlock_time);
+    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_unlock_time, m_wallet->nettype());
   }
   //------------------------------------------------------------------------------------------------------------------------------
   void wallet_rpc_server::fill_transfer_entry(tools::wallet_rpc::transfer_entry &entry, const crypto::hash &txid, const tools::wallet2::confirmed_transfer_details &pd) const
@@ -578,7 +579,7 @@ namespace tools
     for (uint32_t i: pd.m_subaddr_indices)
       entry.subaddr_indices.push_back({pd.m_subaddr_account, i});
     entry.address = m_wallet->get_subaddress_as_str({pd.m_subaddr_account, 0});
-    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_unlock_time);
+    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_unlock_time, m_wallet->nettype());
   }
   //------------------------------------------------------------------------------------------------------------------------------
   void wallet_rpc_server::fill_transfer_entry(tools::wallet_rpc::transfer_entry &entry, const crypto::hash &txid, const tools::wallet2::unconfirmed_transfer_details &pd) const
@@ -609,7 +610,7 @@ namespace tools
     for (uint32_t i: pd.m_subaddr_indices)
       entry.subaddr_indices.push_back({pd.m_subaddr_account, i});
     entry.address = m_wallet->get_subaddress_as_str({pd.m_subaddr_account, 0});
-    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_tx.unlock_time);
+    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_tx.unlock_time, m_wallet->nettype());
   }
   //------------------------------------------------------------------------------------------------------------------------------
   void wallet_rpc_server::fill_transfer_entry(tools::wallet_rpc::transfer_entry &entry, const crypto::hash &payment_id, const tools::wallet2::pool_payment_details &ppd) const
@@ -632,7 +633,7 @@ namespace tools
     entry.subaddr_index = pd.m_subaddr_index;
     entry.subaddr_indices.push_back(pd.m_subaddr_index);
     entry.address = m_wallet->get_subaddress_as_str(pd.m_subaddr_index);
-    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_unlock_time);
+    set_confirmations(entry, m_wallet->get_blockchain_current_height(), pd.m_unlock_time, m_wallet->nettype());
   }
   //------------------------------------------------------------------------------------------------------------------------------
   bool wallet_rpc_server::on_get_wallet_info(const wallet_rpc::COMMAND_RPC_GET_WALLET_INFO::request& req, wallet_rpc::COMMAND_RPC_GET_WALLET_INFO::response& res, epee::json_rpc::error& er, const connection_context *ctx)
@@ -660,7 +661,7 @@ namespace tools
       res.wallet_type = "Non-deterministic";
     else
       res.wallet_type = "Normal";
-    res.network_type = m_wallet->nettype() == cryptonote::NUMISTA_TESTNET ? "Numista testnet"
+    res.network_type = m_wallet->nettype() == cryptonote::NUMISTA_TESTNET ? "Numista mainnet"
                      : m_wallet->nettype() == cryptonote::TESTNET ? "Testnet"
                      : m_wallet->nettype() == cryptonote::STAGENET ? "Stagenet"
                      : "Mainnet";
@@ -5139,7 +5140,7 @@ namespace tools
     const bool allow_dns = m_wallet ? m_wallet->is_dns_enabled()
       : wallet2::has_dns_option(*m_vm) && !wallet2::has_offline_option(*m_vm);
     static const struct { cryptonote::network_type type; const char *stype; } net_types[] = {
-      { cryptonote::NUMISTA_TESTNET, "numista-testnet" },
+      { cryptonote::NUMISTA_TESTNET, "numista-mainnet" },
       { cryptonote::MAINNET, "mainnet" },
       { cryptonote::TESTNET, "testnet" },
       { cryptonote::STAGENET, "stagenet" },

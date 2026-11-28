@@ -212,7 +212,7 @@ namespace cryptonote
     }
     if (nettype == NUMISTA_TESTNET)
     {
-      // No checkpoints are published for the Numista testnet yet. Returning
+      // No checkpoints are published for the Numista chain yet. Returning
       // here is required: falling through would install Monero mainnet
       // checkpoints, and wallet fast_refresh would then reject the real chain.
       return true;

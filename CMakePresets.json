@@ -1,0 +1,31 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "ubuntu-24.04-ninja-release",
+      "displayName": "Ubuntu 24.04 Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ubuntu-24.04-ninja-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTS": "ON",
+        "BUILD_GUI_DEPS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "ubuntu-24.04-ninja-release",
+      "configurePreset": "ubuntu-24.04-ninja-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "ubuntu-24.04-ninja-release",
+      "configurePreset": "ubuntu-24.04-ninja-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

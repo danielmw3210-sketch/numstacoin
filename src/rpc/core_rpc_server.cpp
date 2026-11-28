@@ -3170,19 +3170,19 @@ namespace cryptonote
 #endif
   }
   //------------------------------------------------------------------------------------------------------------------------------
-  const command_line::arg_descriptor<std::string, false, true, 4> core_rpc_server::arg_rpc_bind_port = {
+  const command_line::arg_descriptor<std::string, false, true, 5> core_rpc_server::arg_rpc_bind_port = {
       "rpc-bind-port"
     , "Port for RPC server"
     , std::to_string(config::RPC_DEFAULT_PORT)
-    , {{ &cryptonote::arg_testnet_on, &cryptonote::arg_stagenet_on, &cryptonote::arg_numista_testnet_on, &cryptonote::arg_mainnet_on }}
-    , [](std::array<bool, 4> selected_networks, bool defaulted, std::string val)->std::string {
+    , {{ &cryptonote::arg_testnet_on, &cryptonote::arg_stagenet_on, &cryptonote::arg_numista_testnet_on, &cryptonote::arg_numista_mainnet_on, &cryptonote::arg_mainnet_on }}
+    , [](std::array<bool, 5> selected_networks, bool defaulted, std::string val)->std::string {
         if (selected_networks[0] && defaulted)
           return std::to_string(config::testnet::RPC_DEFAULT_PORT);
         else if (selected_networks[1] && defaulted)
           return std::to_string(config::stagenet::RPC_DEFAULT_PORT);
-        else if (selected_networks[2] && defaulted)
+        else if ((selected_networks[2] || selected_networks[3]) && defaulted)
           return std::to_string(config::numista_testnet::RPC_DEFAULT_PORT);
-        else if (selected_networks[3] && defaulted)
+        else if (selected_networks[4] && defaulted)
           return std::to_string(config::RPC_DEFAULT_PORT);
         return defaulted ? std::to_string(config::numista_testnet::RPC_DEFAULT_PORT) : val;
       }

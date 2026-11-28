@@ -54,7 +54,8 @@
 // MONEY_SUPPLY - total number coins to be generated
 #define MONEY_SUPPLY                                    ((uint64_t)(-1))
 #define EMISSION_SPEED_FACTOR_PER_MINUTE                (20)
-#define FINAL_SUBSIDY_PER_MINUTE                        ((uint64_t)300000000000) // 3 * pow(10, 11)
+#define FINAL_SUBSIDY_PER_MINUTE                        ((uint64_t)300000000000) // 0.3 NUM/min Monero tail
+#define NUMISTA_FINAL_SUBSIDY_PER_MINUTE                 ((uint64_t)2000000000000) // 2 NUM/min after the Monero emission curve reaches its tail
 
 #define CRYPTONOTE_REWARD_BLOCKS_WINDOW                 100
 #define CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE_V2    60000 //size of block (bytes) after which reward for block calculated using block size
@@ -320,23 +321,21 @@ namespace config
 
   namespace numista_testnet
   {
-    uint64_t const CRYPTONOTE_PUBLIC_ADDRESS_BASE58_PREFIX = 153;
-    uint64_t const CRYPTONOTE_PUBLIC_INTEGRATED_ADDRESS_BASE58_PREFIX = 154;
-    uint64_t const CRYPTONOTE_PUBLIC_SUBADDRESS_BASE58_PREFIX = 163;
-    uint16_t const P2P_DEFAULT_PORT = 48080;
-    uint16_t const RPC_DEFAULT_PORT = 48081;
-    uint16_t const ZMQ_RPC_DEFAULT_PORT = 48082;
-    boost::uuids::uuid const NETWORK_ID = {{
-      0x4e, 0x55, 0x4d, 0x49, 0x53, 0x54, 0x41, 0x00,
-      0x54, 0x45, 0x53, 0x54, 0x00, 0x00, 0x00, 0x01
-    }};
-    std::string const GENESIS_TX = testnet::GENESIS_TX;
-    uint32_t const GENESIS_NONCE = 10004;
-    // Consensus-fixed; an empty key disables issuer-authorized asset operations.
-    const char NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX[] = "c98dc334ccfb8ecfc6f40557823b7702dbe3caaa1202d50eb84424925748e30d";
-    const uint64_t NUMISTA_GAME_FUND_REWARD = COIN / 2000;
-    const char NUMISTA_GAME_FUND_SPEND_PUBLIC_KEY_HEX[] = "9ac8784a300bc03bb751edbb0365b91526eb7f33d7320ebf7bdc14bee4d3f101";
-    const char NUMISTA_GAME_FUND_VIEW_PUBLIC_KEY_HEX[] = "b688ceaac41f702fc80a7f3b9628457334744ae153ae7f2765e412c392c58f4f";
+    // Compatibility aliases: existing wallets and databases keep their
+    // network identity while the operator-facing profile is Numista production.
+    uint64_t const CRYPTONOTE_PUBLIC_ADDRESS_BASE58_PREFIX = numista_production::CRYPTONOTE_PUBLIC_ADDRESS_BASE58_PREFIX;
+    uint64_t const CRYPTONOTE_PUBLIC_INTEGRATED_ADDRESS_BASE58_PREFIX = numista_production::CRYPTONOTE_PUBLIC_INTEGRATED_ADDRESS_BASE58_PREFIX;
+    uint64_t const CRYPTONOTE_PUBLIC_SUBADDRESS_BASE58_PREFIX = numista_production::CRYPTONOTE_PUBLIC_SUBADDRESS_BASE58_PREFIX;
+    uint16_t const P2P_DEFAULT_PORT = numista_production::P2P_DEFAULT_PORT;
+    uint16_t const RPC_DEFAULT_PORT = numista_production::RPC_DEFAULT_PORT;
+    uint16_t const ZMQ_RPC_DEFAULT_PORT = numista_production::ZMQ_RPC_DEFAULT_PORT;
+    boost::uuids::uuid const NETWORK_ID = numista_production::NETWORK_ID;
+    std::string const GENESIS_TX = numista_production::GENESIS_TX;
+    uint32_t const GENESIS_NONCE = numista_production::GENESIS_NONCE;
+    const char* const NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX = numista_production::NUMISTA_ASSET_ISSUER_PUBLIC_KEY_HEX;
+    uint64_t const NUMISTA_GAME_FUND_REWARD = numista_production::NUMISTA_GAME_FUND_REWARD;
+    const char* const NUMISTA_GAME_FUND_SPEND_PUBLIC_KEY_HEX = numista_production::NUMISTA_GAME_FUND_SPEND_PUBLIC_KEY_HEX;
+    const char* const NUMISTA_GAME_FUND_VIEW_PUBLIC_KEY_HEX = numista_production::NUMISTA_GAME_FUND_VIEW_PUBLIC_KEY_HEX;
   }
 }
 
@@ -348,7 +347,8 @@ namespace cryptonote
     TESTNET,
     STAGENET,
     FAKECHAIN,
-    NUMISTA_TESTNET,
+    NUMISTA_MAINNET,
+    NUMISTA_TESTNET = NUMISTA_MAINNET,
     UNDEFINED = 255
   };
   struct config_t
@@ -398,16 +398,16 @@ namespace cryptonote
       ::config::stagenet::GENESIS_TX,
       ::config::stagenet::GENESIS_NONCE
     };
-    static const config_t numista_testnet = {
-      ::config::numista_testnet::CRYPTONOTE_PUBLIC_ADDRESS_BASE58_PREFIX,
-      ::config::numista_testnet::CRYPTONOTE_PUBLIC_INTEGRATED_ADDRESS_BASE58_PREFIX,
-      ::config::numista_testnet::CRYPTONOTE_PUBLIC_SUBADDRESS_BASE58_PREFIX,
-      ::config::numista_testnet::P2P_DEFAULT_PORT,
-      ::config::numista_testnet::RPC_DEFAULT_PORT,
-      ::config::numista_testnet::ZMQ_RPC_DEFAULT_PORT,
-      ::config::numista_testnet::NETWORK_ID,
-      ::config::numista_testnet::GENESIS_TX,
-      ::config::numista_testnet::GENESIS_NONCE
+    static const config_t numista_mainnet = {
+      ::config::numista_production::CRYPTONOTE_PUBLIC_ADDRESS_BASE58_PREFIX,
+      ::config::numista_production::CRYPTONOTE_PUBLIC_INTEGRATED_ADDRESS_BASE58_PREFIX,
+      ::config::numista_production::CRYPTONOTE_PUBLIC_SUBADDRESS_BASE58_PREFIX,
+      ::config::numista_production::P2P_DEFAULT_PORT,
+      ::config::numista_production::RPC_DEFAULT_PORT,
+      ::config::numista_production::ZMQ_RPC_DEFAULT_PORT,
+      ::config::numista_production::NETWORK_ID,
+      ::config::numista_production::GENESIS_TX,
+      ::config::numista_production::GENESIS_NONCE
     };
     switch (nettype)
     {
@@ -415,7 +415,7 @@ namespace cryptonote
       case TESTNET: return testnet;
       case STAGENET: return stagenet;
       case FAKECHAIN: return mainnet;
-      case NUMISTA_TESTNET: return numista_testnet;
+      case NUMISTA_MAINNET: return numista_mainnet;
       default: throw std::runtime_error("Invalid network type");
     }
   };
@@ -432,15 +432,15 @@ namespace cryptonote
 
   inline const numista_game_fund_config_t& get_numista_game_fund_config(network_type nettype)
   {
-    static const numista_game_fund_config_t numista_testnet_fund = {
-      ::config::numista_testnet::NUMISTA_GAME_FUND_SPEND_PUBLIC_KEY_HEX,
-      ::config::numista_testnet::NUMISTA_GAME_FUND_VIEW_PUBLIC_KEY_HEX,
-      ::config::numista_testnet::NUMISTA_GAME_FUND_REWARD
+    static const numista_game_fund_config_t numista_mainnet_fund = {
+      ::config::numista_production::NUMISTA_GAME_FUND_SPEND_PUBLIC_KEY_HEX,
+      ::config::numista_production::NUMISTA_GAME_FUND_VIEW_PUBLIC_KEY_HEX,
+      ::config::numista_production::NUMISTA_GAME_FUND_REWARD
     };
     static const numista_game_fund_config_t no_game_fund = { "", "", 0 };
     switch (nettype)
     {
-      case NUMISTA_TESTNET: return numista_testnet_fund;
+      case NUMISTA_MAINNET: return numista_mainnet_fund;
       default: return no_game_fund;
     }
   }
