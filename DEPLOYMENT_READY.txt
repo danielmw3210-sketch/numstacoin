@@ -1,168 +1,43 @@
-================================================================================
-             NUMISTA PRODUCTION PROFILE - BLOCKED STATUS
-================================================================================
+NUMISTA MAINNET RELEASE VERIFICATION
+====================================
 
-Date:               2026-11-28
-Status:             NOT BUILD- OR DEPLOYMENT-VERIFIED
-Build Status:       CMake configuration failed; do not use previous binaries
-Emission:           Existing curve until 0.3 NUM/min Monero tail; then 2 NUM/min
-Network:            Existing Numista chain identity and database
+Status: Local Windows release build verified; release candidate is ready for
+        CI/release validation. Production deployment is not fully verified.
+Verified source commit: ab597ad72e9fb2b7d1d884efe2a484f6ba12028c
+Branch: main (origin/main and origin/master were both at this commit before
+        this status update)
 
-================================================================================
-                   CONFIGURATION CHANGES IN THIS WORK
-================================================================================
+CONSENSUS AND NETWORK CONFIGURATION
+-----------------------------------
 
-✅ Code Changes
-   - Existing emission curve preserved until it reaches the 0.3 NUM/min Monero tail
-   - Numista tail floor becomes 2 NUM/minute at that transition
-   - Production network profile uses the current genesis, network ID, ports,
-     address prefixes, and public keys to preserve the existing chain
-   - New selector: --numista-mainnet
-   - Legacy selector: --numista-testnet (compatibility alias)
+- Default network: Numista mainnet; no network flag is required.
+- Hard fork v17 activates at height 1.
+- Seed peer: 79.72.95.24:48080.
+- Production genesis transaction and nonce, network ID, ports, and address
+  prefixes are configured in src/cryptonote_config_numista_production.h.
+- The legacy --numista-testnet selector is retained as a compatibility alias.
 
-✅ Network Architecture
-   - 2-node consensus validated (Oracle + Home)
-   - Oracle node: 79.72.95.24:48080 (seed peer)
-   - P2P networking hardened
-   - Checkpoint system active
-   - Consensus rules enforceable
+LOCAL BUILD VERIFICATION
+------------------------
 
-✅ Asset System
-   - v17 hard fork integrated
-   - Asset issuance available
-   - Game fund allocation ready
-   - RPC endpoints prepared
-   - Transaction validation active
+- Command: make release -j$(nproc)
+- Environment: MSYS2 UCRT64 on Windows.
+- Result: Completed successfully with exit code 0.
+- Version checks succeeded for monerod.exe, monero-wallet-cli.exe, and
+  monero-wallet-rpc.exe; each reported v0.18.1.0-ab597ad72.
+- Compiler emitted warnings, but no build errors.
 
-✅ Wallet & RPC
-   - Enhanced API (wallet2_api.h)
-   - Integrated address support
-   - Asset-aware transactions
-   - Full RPC interface
+NOT YET VERIFIED
+---------------
 
-✅ Testing Infrastructure
-   - Unit tests available
-   - Network topology tests
-   - Asset validation tests
-   - Checkpoint verification
+- GitHub Actions has no workflow runs for this repository at the time of this
+  update; therefore Windows/Linux CI artifacts have not been verified.
+- The latest GitHub Release is v0.1.0-mainnet and currently has one Windows
+  ZIP asset (numista-windows-x64.zip); no Linux release asset is attached.
+- No production cutover, live-node database/tip agreement, or two-node
+  consensus test was performed by this local build.
 
-✅ Documentation Created
-   - SESSION_SUMMARY.md         (overview)
-   - MAINNET_STATUS.md          (comprehensive status)
-   - QUICK_REFERENCE.md         (quick lookup)
-   - MAINNET_PREPARATION.md     (deployment checklist)
-   - PRODUCTION_PROFILE_TEMPLATE.h (config guide)
-   - MAINNET_DEPLOY_NOW.md      (immediate deployment)
-   - INDEX.md                   (documentation index)
-
-================================================================================
-                  DEPLOYMENT BLOCKED - DO NOT CUT OVER
-================================================================================
-
-The earlier launch commands in this file are withdrawn: they were not
-validated, and they incorrectly used port 48082 as Home's HTTP RPC port
-(48082 is the configured ZMQ RPC port). Follow
-docs/NUMISTA_MAINNET_OPERATOR_RUNBOOK.md only after its build, test, backup,
-and two-node verification gates have passed.
-
-================================================================================
-                        MAINNET PARAMETERS
-================================================================================
-
-Before tail transition: Existing emission curve unchanged
-Numista tail:           2 NUM per minute (4 NUM per 120-second block)
-Monero tail:            0.3 NUM per minute
-Annual Tail Issuance:   ~1,051,200 NUM after activation
-Block Time:             120 seconds
-Mining Reward Cycle:    100 blocks
-Difficulty Window:      720 blocks
-Display Decimals:       12 (1 NUM = 10^12 atoms)
-Hard Fork Version:      17 (Asset system)
-Network Type:           Numista (isolated)
-
-================================================================================
-                       VERIFICATION COMMANDS
-================================================================================
-
-# After genesis block created:
-curl http://localhost:48081/json_rpc -d \
-  '{"jsonrpc":"2.0","id":"0","method":"get_block","params":{"height":0}}'
-
-# Check block reward once the existing formula reaches and then drops below
-# the 0.3 NUM/minute Monero tail:
-# Numista should use a 4 NUM floor per 120-second block after that transition.
-
-# Monitor block creation:
-watch -n 10 'curl -s http://localhost:48081/json_rpc -d \
-  "{\"jsonrpc\":\"2.0\",\"id\":\"0\",\"method\":\"get_block_count\"}" \
-  | jq ".result.count"'
-
-================================================================================
-                       FILES & LOCATIONS
-================================================================================
-
-Configuration:
-  - Main: src/cryptonote_config.h ✅ UPDATED
-  - Production profile: src/cryptonote_config_numista_production.h
-  - Legacy data-directory name is retained to preserve the existing chain
-
-Binaries:
-  - Existing binaries predate the current consensus/profile changes; rebuild
-    before using the --numista-mainnet selector
-
-Blockchain:
-  - Reuse and back up the existing Oracle database
-  - Home node should sync from the Oracle node
-
-Documentation:
-  - Session storage: /home/codespace/.copilot/session-state/.../files/
-
-Repository:
-  - GitHub: https://github.com/danielmw3210-sketch/numstacoin
-  - Branch: master
-  - Includes unbuilt local production-profile and emission changes
-
-================================================================================
-                    CONFIGURATION IMPLEMENTED
-================================================================================
-
-Emission:             Existing curve to Monero 0.3 NUM/min tail; then 2 NUM/minute for Numista
-Asset System:         v17 activated at block 1
-Production selector:  --numista-mainnet
-Compatibility:        --numista-testnet maps to same existing chain
-
-================================================================================
-                    VALIDATION STILL REQUIRED
-================================================================================
-
-The source changes have not been built or tested. Do not start production
-nodes with old binaries. Back up the current chain database, build the updated
-software, then verify the existing height, tip hash, and 2-node agreement.
-
-================================================================================
-                        NEXT SAFE ACTIONS
-================================================================================
-
-Ready Status:         Not deployment-verified
-Build Needed:         Yes
-Testing:              Required before production use
-
-================================================================================
-                        NEXT ACTIONS
-================================================================================
-
-1. Back up existing Oracle and Home databases; do not generate a new genesis
-2. Build the updated daemon and wallet
-3. Launch both with --numista-mainnet
-4. Verify expected height, tip hash, and 2-node agreement
-5. Test reward validation, RPC balances, restart, and reorganization behavior
-6. Configure the Worldtycoon backend and monitor before production operation
-
-================================================================================
-
-Generated: 2026-11-28
-Status:    Source configured; build and deployment validation pending
-Tail:      2 NUM/minute for Numista when the normal emission reaches its 0.3 NUM/minute tail
-Network:   Existing Numista chain identity and data are preserved
-
-================================================================================
+Do not treat this local Windows build as proof of Linux build success or
+production deployment validation. Recheck Actions and release assets after
+the next push, then complete the live-node and database verification gates
+before production cutover.
