@@ -30,20 +30,47 @@ The Numista-specific asset daemon RPC and wallet commands are implemented.
 Asset state is reconstructed from canonical blocks at startup and updated or
 reverted as blocks are added, popped, and reorganized.
 
-Run the daemon and wallet with `--numista-mainnet` to select the Numista
-production chain. With no network flag, the tools also default to Numista.
-Monero mainnet is separate and requires the explicit `--mainnet` flag:
+## External miner quickstart
+
+The daemon and wallet CLI default to Numista mainnet; no network flag is
+required. The daemon includes `79.72.95.24:48080` as its seed peer and will
+sync the existing Numista chain automatically.
+
+Start the daemon and wait for it to finish syncing:
 
 ```sh
-monerod
-monero-wallet-cli --daemon-address 127.0.0.1:48081
+./monerod
 ```
 
-Do not combine network flags. Monero testnet, stagenet, and regtest remain
-selectable with `--testnet`, `--stagenet`, and `--regtest`. Numista has no
-Monero DNS or fallback seed peers; connect nodes explicitly with `--add-peer`.
-The historical `numista-testnet` data directory is intentionally retained to
-preserve the existing chain database.
+In the daemon console, use `status` to check sync progress. Create a wallet
+connected to your local node:
+
+```sh
+./monero-wallet-cli \
+  --generate-new-wallet ./miner-wallet \
+  --daemon-address http://127.0.0.1:48081
+```
+
+To open that wallet using the public HTTPS RPC instead:
+
+```sh
+./monero-wallet-cli \
+  --wallet-file ./miner-wallet \
+  --daemon-address https://me.tail6f9a35.ts.net:443
+```
+
+After the wallet is synced and you have its address, solo-mine from the
+`monerod` console:
+
+```text
+start_mining <S-address> <threads>
+```
+
+Monero mainnet is separate and requires the explicit `--mainnet` flag.
+Monero testnet, stagenet, and regtest remain selectable with `--testnet`,
+`--stagenet`, and `--regtest`. Do not combine network flags. The historical
+`numista-testnet` data directory is intentionally retained to preserve the
+existing chain database.
 
 The native emission curve remains unchanged until its normal Monero emission
 calculation reaches the 0.3 NUM/minute tail. From that point, Numista's tail
