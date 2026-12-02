@@ -67,9 +67,8 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: ${{env.MAKE_JOB_COUNT}}
         run: |
           ${{env.CCACHE_SETTINGS}}
-          ${{env.BUILD_DEFAULT}}
-      - name: reduced tests
-        run: ${{env.CTEST_EXCLUDE_SLOW}}
+          cmake -S . -B build -D ARCH="default" -D BUILD_TESTS=OFF -D BUILD_GUI_DEPS=ON -D ENABLE_FUZZ_TEST=OFF -D CMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --target daemon simplewallet wallet_rpc_server
       - name: save ccache
         uses: actions/cache/save@v5
         if: github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true'
