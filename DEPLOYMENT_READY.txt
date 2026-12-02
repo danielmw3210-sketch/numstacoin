@@ -1,11 +1,10 @@
 NUMISTA MAINNET RELEASE VERIFICATION
 ====================================
 
-Status: Local Windows release build verified; release candidate is ready for
-        CI/release validation. Production deployment is not fully verified.
-Verified source commit: ab597ad72e9fb2b7d1d884efe2a484f6ba12028c
-Branch: main (origin/main and origin/master were both at this commit before
-        this status update)
+Status: Windows x64 release v1.0.0-mainnet is published. The executables
+        cross-compiled successfully and await native Windows runtime
+        verification. Production deployment is not fully verified.
+Release: https://github.com/danielmw3210-sketch/numstacoin/releases/tag/v1.0.0-mainnet
 
 CONSENSUS AND NETWORK CONFIGURATION
 -----------------------------------
@@ -20,24 +19,26 @@ CONSENSUS AND NETWORK CONFIGURATION
 LOCAL BUILD VERIFICATION
 ------------------------
 
-- Command: make release -j$(nproc)
-- Environment: MSYS2 UCRT64 on Windows.
+- Command: CMake Release configure with BUILD_TESTS=OFF, followed by building
+  daemon, simplewallet, and wallet_rpc_server targets.
+- Environment: Linux x86_64 with MinGW-w64 cross-compiler.
 - Result: Completed successfully with exit code 0.
-- Version checks succeeded for monerod.exe, monero-wallet-cli.exe, and
-  monero-wallet-rpc.exe; each reported v0.18.1.0-ab597ad72.
-- Compiler emitted warnings, but no build errors.
+- Outputs: monerod.exe, monero-wallet-cli.exe, and monero-wallet-rpc.exe are
+  PE32+ x86-64 executables.
+- DLL imports: Windows system DLLs only; no additional runtime DLLs are
+  required.
+- BUILD_TESTS=OFF was used; the full test suite was not run.
 
 NOT YET VERIFIED
 ---------------
 
-- GitHub Actions has no workflow runs for this repository at the time of this
-  update; therefore Windows/Linux CI artifacts have not been verified.
-- The latest GitHub Release is v0.1.0-mainnet and currently has one Windows
-  ZIP asset (numista-windows-x64.zip); no Linux release asset is attached.
+- The executables have not been launched on a native Windows system. Verify
+  startup and Numista Mainnet runtime behavior before installer or production
+  use.
 - No production cutover, live-node database/tip agreement, or two-node
   consensus test was performed by this local build.
+- Existing chain data and wallets were not modified.
 
-Do not treat this local Windows build as proof of Linux build success or
-production deployment validation. Recheck Actions and release assets after
-the next push, then complete the live-node and database verification gates
-before production cutover.
+Do not treat this cross-build as proof of native Windows runtime behavior,
+Linux build success, or production deployment validation. Complete the
+live-node and database verification gates before production cutover.

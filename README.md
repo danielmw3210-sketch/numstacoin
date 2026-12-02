@@ -111,7 +111,8 @@ NUM/minute floor.
 ## Project status
 
 The Windows x64 release targets were built locally in Release mode with
-`BUILD_TESTS=OFF`. This release-only build does not include a full test run.
+`BUILD_TESTS=OFF`. They were cross-compiled successfully, but have not yet been
+run on Windows; native runtime verification and a full test run remain pending.
 Back up the existing database and verify both nodes agree on height and tip
 before production use. Mainnet operation and game-backend deployment still
 require end-to-end validation.
