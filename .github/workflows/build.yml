@@ -105,7 +105,19 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: ${{env.MAKE_JOB_COUNT}}
         run: |
           ${{env.CCACHE_SETTINGS}}
-          ${{env.BUILD_DEFAULT}}
+          cmake -S . -B build -D ARCH="default" -D BUILD_TESTS=OFF -D BUILD_GUI_DEPS=OFF -D ENABLE_FUZZ_TEST=OFF -D CMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --target daemon simplewallet wallet_rpc_server
+      - name: verify Windows release binaries
+        run: |
+          ./build/bin/monerod.exe --version
+          ./build/bin/monero-wallet-cli.exe --version
+          ./build/bin/monero-wallet-rpc.exe --version
+          ./build/bin/monerod.exe --help > daemon-help.txt
+          grep -Fq -- '--numista-mainnet' daemon-help.txt
+          grep -Fq -- 'Numista production chain' daemon-help.txt
+          grep -aFq -- '79.72.95.24:48080' build/bin/monerod.exe
+          grep -aFq -- 'Numista mainnet' build/bin/monerod.exe
+          grep -Eq '^#define HF_VERSION_NUMISTA_ASSETS[[:space:]]+17([[:space:]]|$)' src/cryptonote_config.h
       - name: reduced tests
         run: ${{env.CTEST_EXCLUDE_SLOW}}
       - name: upload Windows release binaries

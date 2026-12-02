@@ -1,9 +1,9 @@
 # Numista Coins
 
-Numista Coins is an experimental blockchain project intended to provide the
-blockchain layer for a UK-based plot-purchase game. This repository is a
-Monero-derived codebase being adapted for Numista; it is not the Monero network
-and is not ready for production use.
+Numista Coins is a Monero-derived blockchain project intended to provide the
+blockchain layer for a UK-based plot-purchase game. It runs on its own network,
+separate from Monero, and includes a Windows x64 release for Numista Mainnet.
+Production deployment still requires operational verification.
 
 ## Project vision
 
@@ -35,6 +35,37 @@ reverted as blocks are added, popped, and reorganized.
 The daemon and wallet CLI default to Numista mainnet; no network flag is
 required. The daemon includes `79.72.95.24:48080` as its seed peer and will
 sync the existing Numista chain automatically.
+
+### Windows x64 release
+
+Download the latest Windows x64 release from
+[GitHub Releases](https://github.com/danielmw3210-sketch/numstacoin/releases/latest)
+or use the [direct ZIP download](https://github.com/danielmw3210-sketch/numstacoin/releases/latest/download/numista-windows-x64.zip).
+The release includes `monerod.exe`, `monero-wallet-cli.exe`, and
+`monero-wallet-rpc.exe`. Verify the archive using the SHA-256 entry for
+`numista-windows-x64.zip` in the
+[release checksum file](https://github.com/danielmw3210-sketch/numstacoin/releases/latest/download/SHA256SUMS.txt).
+These binaries use Numista Mainnet and support consensus hard fork v17; they
+are not for Monero mainnet.
+
+SHA-256 (`numista-windows-x64.zip`):
+`3be13e46d536939be7e15abcfe4c675ccfe88307b5082f8cf8db1298d1c35da1`
+
+Extract the archive, open PowerShell in the extracted folder, and start syncing
+from the Numista seed peer:
+
+```powershell
+.\monerod.exe --seed-node 79.72.95.24:48080
+```
+
+Check progress with `status` in the daemon console. To create a wallet through
+the public HTTPS daemon instead of a local node:
+
+```powershell
+.\monero-wallet-cli.exe `
+  --generate-new-wallet .\miner-wallet `
+  --daemon-address https://me.tail6f9a35.ts.net:443
+```
 
 Start the daemon and wait for it to finish syncing:
 
@@ -79,11 +110,11 @@ NUM/minute floor.
 
 ## Project status
 
-The production profile is configured to continue the existing chain, but this
-change has not been built or validated with a full test run. Back up the
-existing database and verify both nodes agree on height and tip before
-production use. Mainnet activation and game-backend deployment still require
-operational validation.
+The Windows x64 release targets were built locally in Release mode with
+`BUILD_TESTS=OFF`. This release-only build does not include a full test run.
+Back up the existing database and verify both nodes agree on height and tip
+before production use. Mainnet operation and game-backend deployment still
+require end-to-end validation.
 
 For current Numista RPC connectivity and the implemented endpoint
 list, see the [game developer guide](gamedev.md).
@@ -94,8 +125,8 @@ list, see the [game developer guide](gamedev.md).
    payload and signature rules are now in the codebase.
 2. Integrate asset validation with transaction-pool and block consensus, and
    make asset state consistent across startup, block application, and chain
-   reorganizations. The code path is implemented; Codespaces compilation and
-   end-to-end consensus tests remain pending.
+   reorganizations. The code path is implemented; full consensus and
+   end-to-end tests remain pending.
 3. Build and validate the production selector and reward boundary on the
    existing chain database; test restart and reorganization handling.
 4. Configure the Worldtycoon backend to use `--numista-mainnet` and reconcile
