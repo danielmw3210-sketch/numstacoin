@@ -3,7 +3,7 @@
 import net from 'node:net';
 import assert from 'node:assert/strict';
 import { createNode } from './node.js';
-import { generateKeypair, sign, verifyMerkleProof, sha256hex } from './crypto.js';
+import { generateKeypair, keypairFromSecret, sign, verifyMerkleProof, sha256hex } from './crypto.js';
 import { Runtime, PROGRAMS, NATIVE } from './runtime.js';
 import { buildTx, ix } from './tx.js';
 import { meetsDifficulty, powHash } from './pow.js';
@@ -65,6 +65,9 @@ consensus.start();
   assert.throws(() => loadConfig({ l1RpcUrl: 'http://127.0.0.1:48082/json_rpc' }), /production/);
   assert.equal(DEFAULTS.slotMs, 1000);
   assert.equal(DEFAULTS.adminBlockReward, 10n * NUM);
+  const restored = keypairFromSecret(admin.secret);
+  assert.equal(restored.address, admin.address, 'persisted Ed25519 seed restores its L2 address');
+  assert.equal(sign(restored, 'key restore check').toString('hex'), sign(admin, 'key restore check').toString('hex'));
   ok('refuses production ports; default slot time is 1s');
 
   await until(() => rt.slot >= 3, 5000, 'first slots');

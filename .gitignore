@@ -125,3 +125,7 @@ build/
 
 build-win/
 dist/
+/game/.godot/
+/game/.import/
+/game/build/
+/game/steam_appid.txt

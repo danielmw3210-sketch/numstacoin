@@ -226,6 +226,72 @@ are under `/api/l2/game/`. See the implementation in
 [`server/l2-solana/rpc.js`](server/l2-solana/rpc.js) for exact request and
 response shapes.
 
+### Frontend / game handoff contract
+
+Copy this exact set into the Worldtycoon checkout:
+
+```text
+server/l2-solana/                    -> Worldtycoon/server/l2-solana/ (entire directory)
+server/l2-solana/ui/l2-experiment.js -> Worldtycoon/src/l2-experiment.js
+scripts/start-l2-testnet.sh
+scripts/check-l2-testnet.mjs
+scripts/stop-l2-testnet.sh
+```
+
+The UI module is nested at `server/l2-solana/ui/l2-experiment.js`; there is no
+top-level `ui/l2-experiment.js`. The scripts are for the isolated local
+testnet only, not for the public game frontend. Backend/service ports are
+`58080` (L1 testnet P2P), `58081` (L1 testnet RPC), `58083` (L1 testnet
+wallet-RPC), `58899` (L2 HTTP/JSON-RPC/REST/WebSocket), and `3335` (L2 GPU
+Stratum). REST paths are under `/api/l2/*`; the full JSON-RPC method list is
+above. JSON-RPC uses JSON-RPC 2.0 POSTs to `/`, for example
+`{"jsonrpc":"2.0","id":1,"method":"getHealth","params":[]}` →
+`{"jsonrpc":"2.0","id":1,"result":"ok"}`. WebSocket subscriptions use
+`/ws`, `slotSubscribe`, and `slotNotification` events shaped as
+`{"method":"slotNotification","params":{"slot":123,"epoch":3,"hash":"<block-hash>","txCount":1}}`.
+Only game API requests should send `X-Game-Layer: l2`; it maps existing
+`/api/<game-route>` calls to `/api/l2/game/<game-route>` without changing the
+method, body, or query.
+
+All transaction amounts are decimal atomic-unit strings. The common signed
+write request is `POST /api/l2/tx?wait=1`:
+
+```json
+{
+  "tx": {
+    "feePayer": "<signer>",
+    "recentBlockhash": "<recent-blockhash>",
+    "instructions": [{"program":"<program>","type":"<instruction>","args":{}}],
+    "signatures": {"<signer>":"<base64-ed25519-signature>"}
+  }
+}
+```
+
+Its response is
+`{"signature":"<hash>","result":{"hash":"<hash>","err":null,"fee":"<atomic>","events":[...],"slot":<number>,"blockHash":"<hash>","tx":{...}}}`.
+Check `result.err`; do not treat transaction inclusion alone as success.
+
+| Integration | Request JSON/arguments | Response / behavior |
+|---|---|---|
+| L1 → L2 deposit | `GET /api/l2/bridge/deposit-address?address=<numL2_address>` | `{"paymentId":"<16-lowercase-hex>","l1Address":"<integrated-L1-address>"}`. Pay that L1 address; after confirmations the bridge credits L2 1:1. |
+| L2 → L1 private withdrawal | Instruction `{"program":"Bridge","type":"bridge_withdraw","args":{"from":"<owner>","amount":"<atomic>","l1Address":"<fresh-L1-address>","nonce":1}}` | Receipt event `{"type":"bridge_exit","exitId":"<id>","amount":"<atomic>","epoch":<number>}`. Rejected if `withdrawn + amount > deposited`; payout waits for the epoch's L1 anchor. |
+| PoS | `Stake/stake_deposit`: `{validator,amount,commissionBps}`; `stake_delegate`: `{delegator,validator,amount}`; `stake_unstake`: same plus `amount`; `stake_withdraw`: `{delegator,validator}` | Success receipt events: `stake_deposit` / `stake_delegate` include validator and amount; `stake_unstake` includes `availableEpoch`; `stake_withdraw` includes amount. Validator self-stake minimum is 1 L2-NUM; unstake cooldown is two epochs. |
+| NFT collection / mint / swap | `MetaplexNft/createCollection` args `{creator,name,symbol,royaltyBps:1000,maxSupply,nonce}`; `mint` `{collectionId,serial,owner,metadataUri,attributes}`; `swap` `{mintId,seller,buyer,price}` | Creator/authority signs collection and mint; seller and buyer both sign swap. `royaltyBps:1000` is a 10% creator royalty, transferred atomically with the sale. Receipt events expose collection/mint IDs and `nft_transfer` price/royalty. |
+| Fast L2 game action | `POST /api/l2/game/plots/buy` body `{"player":"<address>","payload":{"x":3,"y":4},"patch":[{"ns":"plots","id":"3:4","doc":{"x":3,"y":4,"level":1}}]}` | Game-authority relay response `{"signature":"<hash>","status":"finalized","err":null,"slot":<number>,"events":[...]}`. Existing `/api/plots/buy` plus `X-Game-Layer: l2` is routed to this L2 game API. |
+
+Stratum workers connect to `stratum+tcp://<host>:3335` and exchange newline-
+delimited JSON. Subscribe with
+`{"id":1,"method":"mining.subscribe","params":["agent/1.0"]}` and authorize
+with `{"id":2,"method":"mining.authorize","params":["numL2_<address>.worker","x"]}`.
+The server returns the subscribe result
+`[[["mining.notify","numl2"]],"extranonce",8]`, replies `result:true` on
+successful authorization, and sends `mining.set_target` and
+`mining.notify` (`[jobId,header,epoch,sealDifficulty,algo]`) events. Submit
+shares with `mining.submit` and `[worker,jobId,nonceHex]`. The proof algorithm
+is prototype SHA-256d, not production KawPow. See
+[`HANDOFF_TO_GAME_AGENT.md`](HANDOFF_TO_GAME_AGENT.md) for complete copy/paste
+examples and all wire/response fields.
+
 ## Isolated L1 + L2 testnet quick start
 
 The launcher is designed for an isolated **testnet**, and refuses to bind the

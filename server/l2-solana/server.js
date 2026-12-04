@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { createNode } from './node.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const node = await createNode({ faucet: process.env.L2_FAUCET === 'true' }, { keysFile: path.join(here, 'data', 'keys.json') });
+const node = await createNode({ faucet: process.env.L2_FAUCET === 'true' }, {
+  keysFile: process.env.L2_KEYS_FILE || path.join(here, 'data', 'keys.json'),
+});
 node.consensus.start();
 setInterval(() => node.bridge.tick().catch((e) => console.error('[bridge]', e.message)), 3000);
 node.consensus.on('anchored', (a) => console.log(`[anchor] epoch ${a.epoch} root ${a.stateRoot.slice(0, 16)}… L1 tx ${a.txid.slice(0, 16)}…`));
