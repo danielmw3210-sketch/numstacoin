@@ -1,11 +1,15 @@
 // Experimental L2 node entrypoint. Never binds 48080-48083 (live production) or 3334.
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createNode } from './node.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = process.env.NUMISTACOIN_TESTNET_DIR ?? path.join(here, 'data');
+fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 const node = await createNode({ faucet: process.env.L2_FAUCET === 'true' }, {
-  keysFile: process.env.L2_KEYS_FILE || path.join(here, 'data', 'keys.json'),
+  keysFile: process.env.L2_KEYS_FILE ?? path.join(dataDir, 'keys.json'),
+  vaultKey: process.env.L1_VAULT_PUBKEY ?? null,
 });
 node.consensus.start();
 setInterval(() => node.bridge.tick().catch((e) => console.error('[bridge]', e.message)), 3000);

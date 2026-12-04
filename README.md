@@ -295,10 +295,11 @@ examples and all wire/response fields.
 ## Isolated L1 + L2 testnet quick start
 
 The launcher is designed for an isolated **testnet**, and refuses to bind the
-live production port range `48080`-`48083`. It starts the L1 testnet daemon, a
-local bridge wallet RPC, the L2 service, and a health check. It requires a
-v2-capable daemon/testnet configuration with the v2 RPC available, as well as
-Node.js and `curl`.
+live production port range `48080`-`48083`. It starts the L1 testnet daemon and
+L2 service, then runs a health check. A wallet-RPC bridge is optional and
+requires an existing dedicated testnet wallet; without it, the L2 uses
+`MockL1` and does not make real L1 deposit/withdrawal calls. Use a v2-capable
+daemon/testnet configuration for real L1 anchoring.
 
 | Testnet service | Port | Bind |
 |---|---:|---|
@@ -308,10 +309,11 @@ Node.js and `curl`.
 | L2 JSON-RPC, REST, WebSocket | `58899` | `127.0.0.1` |
 | L2 GPU-prover Stratum | `3335` | `0.0.0.0` by default; restrict network access as appropriate |
 
-These are separate from live Numista ports. The launcher checks for occupied
-ports and refuses to attach to existing services; it never starts or signals
-services on `48080`-`48083`. Testnet data, wallet files, L2 databases, and keys
-are stored under `~/.numstacoin-testnet/` by default.
+These are separate from live Numista ports. The launcher refuses to start if
+any of `48080`-`48083` or an experiment port is occupied; it never starts or
+signals services on the production ports. Testnet data, L2 databases, keys,
+logs, and PID files are stored under `~/.numstacoin-testnet/` by default; set
+`NUMISTACOIN_TESTNET_DIR` to use another isolated directory.
 
 Build the daemon and wallet RPC binaries in an isolated build directory:
 
@@ -323,10 +325,13 @@ make -j"$(nproc)" daemon simplewallet wallet_rpc_server
 cd ..
 ```
 
-The launcher searches `build/bin/` and `build-exp/bin/` for the daemon and
-wallet RPC binaries. Set `NUMISTAD_BIN` and `NUMISTA_WALLET_RPC_BIN` if your
-binary names or locations differ. Then start, check, test, and stop the
-isolated testnet:
+The launcher checks the CMake Tools output
+`build/ubuntu-24.04-ninja-release/bin/` first, then `build/Linux/release/bin/`,
+`build/Release/bin/`, and `build/bin/` for the daemon. Set `MONEROD_BIN` or
+`NUMISTAD_BIN` if its path differs. To enable wallet-RPC bridge calls, also set
+`NUMISTA_WALLET_RPC_BIN` and `NUMISTA_TESTNET_WALLET_FILE` to an executable
+wallet RPC and an existing disposable testnet wallet. Then start, check, test,
+and stop the isolated testnet:
 
 ```sh
 scripts/start-l2-testnet.sh

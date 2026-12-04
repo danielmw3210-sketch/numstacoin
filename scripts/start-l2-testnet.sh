@@ -1,185 +1,127 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-umask 077
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-DATA_DIR="${NUMISTA_TESTNET_DATA_DIR:-$HOME/.numstacoin-testnet}"
+DATA_DIR="${NUMISTACOIN_TESTNET_DIR:-$HOME/.numstacoin-testnet}"
 RUN_DIR="$DATA_DIR/run"
-LOG_DIR="$DATA_DIR/logs"
-L1_DATA_DIR="$DATA_DIR/l1"
-WALLET_DIR="$DATA_DIR/wallets"
-L2_DATA_DIR="$DATA_DIR/l2"
-L1_P2P_PORT=58080
+L1_DIR="$DATA_DIR/l1"
 L1_RPC_PORT=58081
+L1_P2P_PORT=58080
 WALLET_RPC_PORT=58083
 L2_RPC_PORT=58899
-STRATUM_PORT=3335
+L2_STRATUM_PORT=3335
 
-resolve_binary() {
-  local override="$1"
-  shift
-  if [[ -n "$override" ]]; then
-    [[ -x "$override" ]] || { printf 'Executable not found: %s\n' "$override" >&2; return 1; }
-    printf '%s\n' "$override"
-    return
-  fi
-  local candidate
-  for candidate in "$@"; do
-    if [[ -x "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return
-    fi
-  done
-  return 1
-}
+mkdir -p "$RUN_DIR" "$L1_DIR"
+chmod 700 "$DATA_DIR" "$RUN_DIR" "$L1_DIR"
 
-MONEROD="$(resolve_binary "${NUMISTAD_BIN:-}" \
-  "$ROOT/build/bin/numistad" "$ROOT/build/bin/monerod" \
-  "$ROOT/build-exp/bin/numistad" "$ROOT/build-exp/bin/monerod")" || {
-    echo "Cannot find the testnet daemon. Build it or set NUMISTAD_BIN=/path/to/numistad." >&2
-    exit 1
-  }
-WALLET_RPC="$(resolve_binary "${NUMISTA_WALLET_RPC_BIN:-}" \
-  "$ROOT/build/bin/numista-wallet-rpc" "$ROOT/build/bin/monero-wallet-rpc" \
-  "$ROOT/build/bin/wallet_rpc_server" "$ROOT/build-exp/bin/numista-wallet-rpc" \
-  "$ROOT/build-exp/bin/monero-wallet-rpc" "$ROOT/build-exp/bin/wallet_rpc_server")" || {
-    echo "Cannot find wallet RPC. Build it or set NUMISTA_WALLET_RPC_BIN=/path/to/wallet-rpc." >&2
-    exit 1
-  }
-
-command -v node >/dev/null || { echo "node is required." >&2; exit 1; }
-command -v curl >/dev/null || { echo "curl is required." >&2; exit 1; }
-mkdir -p "$RUN_DIR" "$LOG_DIR" "$L1_DATA_DIR" "$WALLET_DIR" "$L2_DATA_DIR"
-chmod 700 "$DATA_DIR" "$RUN_DIR" "$LOG_DIR" "$L1_DATA_DIR" "$WALLET_DIR" "$L2_DATA_DIR"
-
-if [[ -e "$RUN_DIR/monerod.pid" || -e "$RUN_DIR/wallet-rpc.pid" || -e "$RUN_DIR/l2.pid" ]]; then
-  echo "Found existing PID files under $RUN_DIR; run scripts/stop-l2-testnet.sh first." >&2
+if [[ "$DATA_DIR" == "$HOME/.bitmonero" || "$DATA_DIR" == "$HOME/.numista" ]]; then
+  echo "Refusing production/default data directory: $DATA_DIR" >&2
   exit 1
 fi
 
-port_is_open() {
-  node -e '
-    const net = require("node:net");
-    const socket = net.connect({ host: "127.0.0.1", port: Number(process.argv[1]) });
-    socket.setTimeout(800);
-    socket.once("connect", () => { socket.destroy(); process.exit(0); });
-    socket.once("error", () => process.exit(1));
-    socket.once("timeout", () => { socket.destroy(); process.exit(1); });
-  ' "$1"
-}
-
-for port in "$L1_P2P_PORT" "$L1_RPC_PORT" "$WALLET_RPC_PORT" "$L2_RPC_PORT" "$STRATUM_PORT"; do
-  if port_is_open "$port"; then
-    echo "Port $port is already in use; refusing to attach to or stop an existing service." >&2
+for port in 48080 48081 48082 48083; do
+  if node -e 'const s=require("net").connect(Number(process.argv[1]),"127.0.0.1"); s.once("connect",()=>process.exit(0)); s.once("error",()=>process.exit(1)); setTimeout(()=>process.exit(1),500)' "$port"; then
+    echo "Refusing to start: live production port $port is already listening." >&2
     exit 1
   fi
 done
 
-cleanup_on_failure() {
-  local status=$?
-  if (( status != 0 )); then
-    echo "Startup failed; stopping only processes started by this launcher." >&2
-    "$ROOT/scripts/stop-l2-testnet.sh" || true
+for port in "$L1_P2P_PORT" "$L1_RPC_PORT" "$WALLET_RPC_PORT" "$L2_RPC_PORT" "$L2_STRATUM_PORT"; do
+  if node -e 'const s=require("net").connect(Number(process.argv[1]),"127.0.0.1"); s.once("connect",()=>process.exit(0)); s.once("error",()=>process.exit(1)); setTimeout(()=>process.exit(1),500)' "$port"; then
+    echo "Port $port is already in use; refusing to attach to an unknown service." >&2
+    exit 1
   fi
-}
-trap cleanup_on_failure EXIT
+done
 
-start_process() {
-  local name="$1" identity="$2"
-  shift 2
-  "$@" >>"$LOG_DIR/$name.log" 2>&1 &
-  local pid=$!
-  printf '%s\n' "$pid" >"$RUN_DIR/$name.pid"
-  printf '%s\n' "$identity" >"$RUN_DIR/$name.identity"
-  sleep 0.3
-  if ! kill -0 "$pid" 2>/dev/null; then
-    echo "$name exited during startup; see $LOG_DIR/$name.log." >&2
-    return 1
+find_binary() {
+  local name="$1" override="$2" candidate
+  if [[ -n "$override" ]]; then
+    [[ -x "$override" ]] || { echo "Configured binary is not executable: $override" >&2; return 1; }
+    printf '%s\n' "$override"
+    return
   fi
-  echo "Started $name (pid $pid); log: $LOG_DIR/$name.log"
-}
-
-start_process monerod "$MONEROD" "$MONEROD" \
-  --testnet --data-dir "$L1_DATA_DIR" \
-  --p2p-bind-port "$L1_P2P_PORT" \
-  --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$L1_RPC_PORT" \
-  --non-interactive --log-file "$LOG_DIR/monerod-daemon.log"
-
-wait_rpc() {
-  local url="$1" method="$2" response tries="${3:-60}"
-  for ((i = 0; i < tries; i++)); do
-    response="$(curl --silent --show-error --fail --max-time 2 \
-      -H 'content-type: application/json' \
-      --data "{\"jsonrpc\":\"2.0\",\"id\":\"launcher\",\"method\":\"$method\",\"params\":{}}" \
-      "$url" 2>/dev/null)" || response=''
-    if [[ "$response" == *'"result"'* && "$response" != *'"error"'* ]]; then return 0; fi
-    sleep 1
+  for candidate in "$ROOT/build/ubuntu-24.04-ninja-release/bin/$name" "$ROOT/build/Linux/release/bin/$name" "$ROOT/build/Release/bin/$name" "$ROOT/build/bin/$name"; do
+    if [[ -x "$candidate" ]]; then printf '%s\n' "$candidate"; return; fi
   done
-  echo "Timed out waiting for $method at $url; see logs under $LOG_DIR." >&2
+  echo "Could not find $name. Build the experimental daemon or set its binary environment variable." >&2
   return 1
 }
 
-wait_rpc "http://127.0.0.1:$L1_RPC_PORT/json_rpc" get_block_count
-
-WALLET_FILE="$WALLET_DIR/bridge-vault"
-WALLET_PASSWORD_FILE="$DATA_DIR/wallet-password"
-if [[ -e "$WALLET_FILE" || -e "$WALLET_FILE.keys" ]]; then
-  if [[ ! -s "$WALLET_FILE" || ! -s "$WALLET_FILE.keys" || ! -s "$WALLET_PASSWORD_FILE" ]]; then
-    echo "Incomplete bridge-vault wallet files in $WALLET_DIR; refusing to overwrite." >&2
-    exit 1
+start_process() {
+  local name="$1" pidfile="$RUN_DIR/$1.pid" logfile="$RUN_DIR/$1.log"
+  shift
+  if [[ -f "$pidfile" ]]; then
+    local old_pid
+    old_pid="$(cat "$pidfile")"
+    if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
+      echo "$name already running (pid $old_pid); run scripts/stop-l2-testnet.sh first." >&2
+      return 1
+    fi
+    rm -f "$pidfile"
   fi
-  WALLET_PASSWORD="$(<"$WALLET_PASSWORD_FILE")"
+  "$@" >>"$logfile" 2>&1 &
+  local pid=$!
+  printf '%s\n' "$pid" > "$pidfile"
+  echo "Started $name (pid $pid); log: $logfile"
+}
+
+MONEROD="$(find_binary monerod "${NUMISTAD_BIN:-${MONEROD_BIN:-}}")"
+start_process monerod "$MONEROD" \
+  --testnet --non-interactive --no-igd \
+  --data-dir "$L1_DIR" --log-file "$RUN_DIR/monerod.log" \
+  --p2p-bind-ip 127.0.0.1 --p2p-bind-port "$L1_P2P_PORT" \
+  --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$L1_RPC_PORT"
+
+# Wallet RPC uses a dedicated testnet wallet only. It is optional because it needs a
+# pre-created test wallet; no production wallet is generated, opened, or modified here.
+if [[ -n "${NUMISTA_WALLET_RPC_BIN:-}" || -n "${NUMISTA_TESTNET_WALLET_FILE:-}" ]]; then
+  [[ -n "${NUMISTA_WALLET_RPC_BIN:-}" && -x "$NUMISTA_WALLET_RPC_BIN" ]] || {
+    echo "Set NUMISTA_WALLET_RPC_BIN to an executable monero-wallet-rpc." >&2; exit 1;
+  }
+  [[ -f "${NUMISTA_TESTNET_WALLET_FILE:-}" ]] || {
+    echo "Set NUMISTA_TESTNET_WALLET_FILE to an existing, dedicated testnet wallet." >&2; exit 1;
+  }
+  start_process wallet-rpc "$NUMISTA_WALLET_RPC_BIN" \
+    --testnet --daemon-address "127.0.0.1:$L1_RPC_PORT" \
+    --wallet-file "$NUMISTA_TESTNET_WALLET_FILE" --password '' \
+    --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$WALLET_RPC_PORT" \
+    --disable-rpc-login --trusted-daemon --log-file "$RUN_DIR/wallet-rpc-daemon.log"
+  export L1_MODE=rpc
 else
-  if [[ -e "$WALLET_PASSWORD_FILE" ]]; then
-    echo "Password file exists without a complete bridge-vault wallet; refusing to overwrite." >&2
-    exit 1
-  fi
-  WALLET_PASSWORD="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
-  printf '%s\n' "$WALLET_PASSWORD" >"$WALLET_PASSWORD_FILE"
-  chmod 600 "$WALLET_PASSWORD_FILE"
+  echo "Wallet RPC not started: provide NUMISTA_WALLET_RPC_BIN and NUMISTA_TESTNET_WALLET_FILE to enable real bridge RPC."
+  export L1_MODE=mock
 fi
 
-WALLET_ARGS=(
-  --testnet
-  --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$WALLET_RPC_PORT"
-  --daemon-address "127.0.0.1:$L1_RPC_PORT" --trusted-daemon
-  --disable-rpc-login --non-interactive
-  --log-file "$LOG_DIR/wallet-rpc-daemon.log"
-)
-if [[ -s "$WALLET_FILE" ]]; then
-  WALLET_ARGS+=(--wallet-file "$WALLET_FILE" --password "$WALLET_PASSWORD")
-else
-  WALLET_ARGS+=(--wallet-dir "$WALLET_DIR")
-fi
-start_process wallet-rpc "$WALLET_RPC" "$WALLET_RPC" "${WALLET_ARGS[@]}"
-wait_rpc "http://127.0.0.1:$WALLET_RPC_PORT/json_rpc" get_languages
-
-if [[ ! -s "$WALLET_FILE" ]]; then
-  WALLET_PASSWORD="$WALLET_PASSWORD" WALLET_RPC_PORT="$WALLET_RPC_PORT" node --input-type=module <<'NODE'
-const response = await fetch(`http://127.0.0.1:${process.env.WALLET_RPC_PORT}/json_rpc`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({
-    jsonrpc: '2.0',
-    id: 'create-testnet-bridge-vault',
-    method: 'create_wallet',
-    params: { filename: 'bridge-vault', password: process.env.WALLET_PASSWORD, language: 'English' },
-  }),
-});
-const body = await response.json();
-if (!response.ok || body.error) throw new Error(`create_wallet failed: ${JSON.stringify(body.error ?? body)}`);
-NODE
-fi
-
-export L1_MODE=rpc
+export NUMISTACOIN_TESTNET_DIR="$DATA_DIR"
+export L2_KEYS_FILE="${L2_KEYS_FILE:-$DATA_DIR/l2-keys.json}"
+export L2_DB_PATH="${L2_DB_PATH:-$DATA_DIR/l2-solana.sqlite}"
+export L2_GAME_DB_PATH="${L2_GAME_DB_PATH:-$DATA_DIR/l2GameState.sqlite}"
+export L2_RPC_PORT="$L2_RPC_PORT"
+export L2_STRATUM_PORT="$L2_STRATUM_PORT"
 export L1_RPC_URL="http://127.0.0.1:$L1_RPC_PORT/json_rpc"
 export L1_WALLET_RPC_URL="http://127.0.0.1:$WALLET_RPC_PORT/json_rpc"
-export L2_RPC_PORT L2_STRATUM_PORT
-export L2_KEYS_FILE="$L2_DATA_DIR/keys.json"
-export L2_DB_PATH="$L2_DATA_DIR/l2.sqlite"
-export L2_GAME_DB_PATH="$L2_DATA_DIR/game.sqlite"
-start_process l2 "$ROOT/server/l2-solana/server.js" node "$ROOT/server/l2-solana/server.js"
 
-node "$ROOT/scripts/check-l2-testnet.mjs"
-trap - EXIT
-echo "L1 testnet and L2 launcher are ready. Stop them with scripts/stop-l2-testnet.sh."
+start_process l2-node env \
+  NUMISTACOIN_TESTNET_DIR="$NUMISTACOIN_TESTNET_DIR" \
+  L2_KEYS_FILE="$L2_KEYS_FILE" L2_DB_PATH="$L2_DB_PATH" L2_GAME_DB_PATH="$L2_GAME_DB_PATH" \
+  L2_RPC_PORT="$L2_RPC_PORT" L2_STRATUM_PORT="$L2_STRATUM_PORT" \
+  L1_MODE="$L1_MODE" L1_RPC_URL="$L1_RPC_URL" L1_WALLET_RPC_URL="$L1_WALLET_RPC_URL" \
+  L1_VAULT_PUBKEY="${L1_VAULT_PUBKEY:-}" \
+  node "$ROOT/server/l2-solana/server.js"
+
+echo "Waiting for L1 and L2 RPC health checks..."
+for attempt in $(seq 1 40); do
+  if node "$ROOT/scripts/check-l2-testnet.mjs" --quick >/dev/null 2>&1; then
+    echo "Experimental testnet ready."
+    echo "  L1 P2P:       127.0.0.1:$L1_P2P_PORT"
+    echo "  L1 RPC:       http://127.0.0.1:$L1_RPC_PORT/json_rpc"
+    echo "  Wallet RPC:   http://127.0.0.1:$WALLET_RPC_PORT/json_rpc (optional)"
+    echo "  L2 RPC/WS:    http://127.0.0.1:$L2_RPC_PORT  (WS /ws)"
+    echo "  L2 Stratum:   stratum+tcp://0.0.0.0:$L2_STRATUM_PORT"
+    echo "  Testnet data: $DATA_DIR"
+    exit 0
+  fi
+  sleep 1
+done
+echo "Startup health check failed. Logs are in $RUN_DIR; stop only these services with scripts/stop-l2-testnet.sh." >&2
+exit 1

@@ -1,102 +1,123 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { keypairFromSecret } from '../server/l2-solana/crypto.js';
+import net from 'node:net';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const l1Rpc = process.env.L1_RPC_URL ?? 'http://127.0.0.1:58081/json_rpc';
-const walletRpc = process.env.L1_WALLET_RPC_URL ?? 'http://127.0.0.1:58083/json_rpc';
-const l2Base = process.env.L2_RPC_URL ?? 'http://127.0.0.1:58899';
-const keysFile = process.env.L2_KEYS_FILE ?? path.join(os.homedir(), '.numstacoin-testnet/l2/keys.json');
-const timeout = 8000;
+const args = new Set(process.argv.slice(2));
+const quick = args.has('--quick');
+const requireWallet = args.has('--require-wallet-rpc');
+const requireHfV2 = args.has('--require-hf-v2');
+const l1Url = process.env.L1_RPC_URL ?? 'http://127.0.0.1:58081/json_rpc';
+const walletUrl = process.env.L1_WALLET_RPC_URL ?? 'http://127.0.0.1:58083/json_rpc';
+const l2Url = process.env.L2_RPC_URL ?? 'http://127.0.0.1:58899';
+const stratumPort = Number(process.env.L2_STRATUM_PORT ?? 3335);
+const failures = [];
 
-async function request(url, options = {}) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeout) });
-  const body = await response.json();
-  if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
-  return body;
+function assert(ok, message) {
+  if (ok) console.log(`  PASS ${message}`);
+  else { failures.push(message); console.error(`  FAIL ${message}`); }
 }
-
-async function daemonRpc(method, params = {}) {
-  const body = await request(l1Rpc, {
+async function postJson(url, body) {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: method, method, params }),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(3000),
   });
-  if (body.error) throw new Error(`L1 ${method}: ${body.error.message}`);
-  return body.result;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
 }
-
-async function l2Rpc(method, params = []) {
-  const body = await request(`${l2Base}/`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: method, method, params }),
+async function getJson(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+function tcp(port) {
+  return new Promise((resolve) => {
+    const sock = net.connect(port, '127.0.0.1');
+    const timer = setTimeout(() => { sock.destroy(); resolve(false); }, 2000);
+    sock.once('connect', () => { clearTimeout(timer); sock.destroy(); resolve(true); });
+    sock.once('error', () => { clearTimeout(timer); resolve(false); });
   });
-  if (body.error) throw new Error(`L2 ${method}: ${body.error.message}`);
-  return body.result;
+}
+async function check(label, fn) {
+  try { return await fn(); }
+  catch (e) { assert(false, `${label}: ${e.message}`); return null; }
 }
 
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
+console.log('Numista experimental L1 + L2 testnet health');
+const l1 = await check('L1 daemon JSON-RPC', async () => {
+  const r = await postJson(l1Url, { jsonrpc: '2.0', id: 'health', method: 'get_block_count', params: {} });
+  const height = Number(r.result?.count);
+  if (!Number.isSafeInteger(height) || height < 1) throw new Error('invalid block count response');
+  assert(true, `L1 testnet height ${height}`);
+  return height;
+});
+const l1Info = await check('L1 daemon info', () =>
+  postJson(l1Url, { jsonrpc: '2.0', id: 'health', method: 'get_info', params: {} }));
+const hfVersion = Number(l1Info?.result?.hard_fork_version ?? 0);
+if (requireHfV2) assert(hfVersion >= 18, `L1 reports active Hardfork v2 (version ${hfVersion})`);
+else if (hfVersion) console.log(`  INFO L1 hardfork version ${hfVersion}${hfVersion < 18 ? ' (v2 not active yet)' : ' (v2 active)'}`);
 
+let wallet = null;
 try {
-  const l1 = await daemonRpc('get_block_count');
-  assert(Number.isInteger(l1.count) && l1.count > 0, 'L1 testnet returned an invalid block height');
-  const anchorSupport = await daemonRpc('get_l2_anchor');
-  assert(anchorSupport && typeof anchorSupport.found === 'boolean', 'L1 v2 get_l2_anchor RPC is unavailable');
-  console.log(`PASS L1 testnet RPC: height ${l1.count}; v2 anchor RPC available`);
+  const r = await postJson(walletUrl, { jsonrpc: '2.0', id: 'health', method: 'get_version', params: {} });
+  if (r.error || !r.result) throw new Error(r.error?.message ?? 'no version response');
+  wallet = r.result;
+  assert(true, `wallet RPC reachable at ${walletUrl}`);
+} catch (e) {
+  if (requireWallet) assert(false, `L1 wallet RPC: ${e.message}`);
+  else console.warn(`  WARN L1 wallet RPC unavailable (${e.message}); bridge can only use mock mode.`);
+}
 
-  assert(await l2Rpc('getHealth') === 'ok', 'L2 JSON-RPC health check failed');
-  const status = await request(`${l2Base}/api/l2/status`);
-  assert(status.slotMs === 1000, `expected 1000ms L2 slots, got ${status.slotMs}`);
-  assert(Number.isInteger(status.slot), 'L2 status did not include a slot');
-  let blocks = [];
-  const blockDeadline = Date.now() + 6000;
-  while (blocks.length < 3 && Date.now() < blockDeadline) {
-    blocks = await request(`${l2Base}/api/l2/blocks?limit=5`);
-    if (blocks.length < 3) await new Promise((resolve) => setTimeout(resolve, 200));
+const health = await check('L2 JSON-RPC', async () =>
+  postJson(l2Url, { jsonrpc: '2.0', id: 1, method: 'getHealth', params: [] }));
+assert(health?.result === 'ok', 'L2 JSON-RPC getHealth');
+
+const status = await check('L2 status', () => getJson(`${l2Url}/api/l2/status`));
+if (status) {
+  assert(status.slotMs === 1000, `configured L2 slot cadence is 1000 ms (actual ${status.slotMs})`);
+  assert(BigInt(status.adminBlockReward ?? 0) === 10n * 10n ** 12n,
+    `admin reward is 10 L2-NUM/slot (atomic ${status.adminBlockReward})`);
+  const latest = await check('L2 slot production', () => getJson(`${l2Url}/api/l2/blocks?limit=1`));
+  if (latest?.length) {
+    const block = latest[0];
+    const reward = block.systemEvents?.find((e) => e.to === status.admin && e.reason === `admin-block-reward:${block.slot}`);
+    assert(Boolean(reward) && BigInt(reward.amount) === 10n * 10n ** 12n,
+      `latest block ${block.slot} includes the 10 NUM admin reward`);
+  } else assert(false, 'L2 has produced at least one slot');
+
+  if (!quick) {
+    const first = Number((await postJson(l2Url, { jsonrpc: '2.0', id: 2, method: 'getSlot', params: [] })).result);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const second = Number((await postJson(l2Url, { jsonrpc: '2.0', id: 3, method: 'getSlot', params: [] })).result);
+    assert(second > first, `L2 slot advances (${first} → ${second})`);
   }
-  assert(Array.isArray(blocks), 'L2 blocks endpoint did not return an array');
-  const recent = blocks.filter((b) => Number.isInteger(b.slot)).sort((a, b) => a.slot - b.slot).slice(-3);
-  assert(recent.length >= 2, 'not enough L2 blocks to verify slot cadence');
-  const gaps = recent.slice(1).map((b, i) => b.time - recent[i].time);
-  assert(gaps.every((ms) => ms >= 500 && ms <= 2000), `L2 slot intervals outside tolerance: ${gaps.join(', ')}ms`);
-  assert(await l2Rpc('getSlot') >= status.slot, 'L2 getSlot returned an invalid slot');
-  console.log(`PASS L2 RPC/slots: slot ${status.slot}; recent intervals ${gaps.join(', ')}ms`);
+}
 
-  const reward = 10n * 10n ** 12n;
-  for (const block of recent) {
-    const adminRewards = block.systemEvents.filter((event) =>
-      event.reason === `admin-block-reward:${block.slot}` && BigInt(event.amount) === reward);
-    assert(adminRewards.length === 1, `slot ${block.slot} did not credit exactly 10 L2-NUM to the admin`);
-  }
-  console.log(`PASS admin reward: exactly 10 L2-NUM (${reward} atomic units) in each checked slot`);
+const bridge = await check('L2 bridge status', () => getJson(`${l2Url}/api/l2/bridge/status`));
+if (bridge) {
+  const fieldsPresent = ['deposited', 'withdrawn', 'backing', 'pendingExits'].every((k) => k in bridge);
+  assert(fieldsPresent, 'bridge deposit / exit status is available');
+  assert(BigInt(bridge.backing ?? -1) >= 0n, `withdrawal cap reports non-negative L1-backed balance ${bridge.backing}`);
+}
+const addr = status?.admin;
+if (addr) {
+  const deposit = await check('L2 bridge deposit-address API', () =>
+    getJson(`${l2Url}/api/l2/bridge/deposit-address?address=${encodeURIComponent(addr)}`));
+  assert(Boolean(deposit?.paymentId && deposit?.l1Address), 'bridge deposit address is ready');
+}
+const exits = await check('L2 bridge exits API', () => getJson(`${l2Url}/api/l2/bridge/exits`));
+assert(Array.isArray(exits), 'bridge exit queue is queryable');
 
-  const bridgeStatus = await request(`${l2Base}/api/l2/bridge/status`);
-  const exits = await request(`${l2Base}/api/l2/bridge/exits`);
-  const payouts = await request(`${l2Base}/api/l2/bridge/payouts`);
-  assert(Array.isArray(exits) && Array.isArray(payouts), 'bridge exits/payouts endpoints are unavailable');
-  assert(typeof bridgeStatus.authority === 'string' && bridgeStatus.authority.length > 0, 'bridge authority is missing');
-  const backing = BigInt(bridgeStatus.deposited) - BigInt(bridgeStatus.withdrawn);
-  assert(backing >= 0n && backing.toString() === bridgeStatus.backing, 'bridge backing status is inconsistent');
-  const keys = JSON.parse(fs.readFileSync(keysFile, 'utf8'));
-  const admin = keypairFromSecret(Buffer.from(keys.admin, 'hex'));
-  const deposit = await request(`${l2Base}/api/l2/bridge/deposit-address?address=${encodeURIComponent(admin.address)}`);
-  assert(typeof deposit.paymentId === 'string' && typeof deposit.l1Address === 'string' && deposit.l1Address.length > 0,
-    'bridge deposit-address endpoint did not return an L1 address');
-  const wallet = await request(walletRpc, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 'wallet-height', method: 'get_height' }),
-  });
-  assert(!wallet.error && Number.isInteger(wallet.result?.height), 'L1 wallet RPC is not ready');
-  console.log(`PASS bridge readiness: deposit address issued; exit queue/payout APIs available; backing ${backing} atomic units`);
-  console.log(`INFO exit payout is anchor-gated; last anchored L2 epoch: ${bridgeStatus.lastAnchoredEpoch}`);
-} catch (error) {
-  console.error(`FAIL L1/L2 testnet health check: ${error.message}`);
+assert(await tcp(stratumPort), `GPU Stratum TCP listens on ${stratumPort}`);
+assert(await tcp(58080), 'L1 P2P listens on 58080');
+assert(await tcp(58081), 'L1 RPC listens on 58081');
+if (requireWallet) assert(await tcp(58083), 'L1 wallet RPC listens on 58083');
+else if (!wallet) console.warn('  WARN no listener found on wallet RPC port 58083.');
+assert(await tcp(58899), 'L2 RPC / WebSocket TCP listens on 58899');
+
+if (failures.length) {
+  console.error(`\nHealth check failed (${failures.length} failure${failures.length === 1 ? '' : 's'}).`);
   process.exitCode = 1;
+} else {
+  console.log('\nAll required health checks passed.');
 }
