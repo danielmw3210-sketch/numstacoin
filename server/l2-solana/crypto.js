@@ -54,13 +54,15 @@ export function generateKeypair() {
   return keypairFromSecret(secret, pub);
 }
 export function keypairFromSecret(secret, pub) {
-  const d = secret.toString('base64url');
-  if (!pub) {
-    const k = crypto.createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d, x: '' }, format: 'jwk' });
-    pub = Buffer.from(crypto.createPublicKey(k).export({ format: 'jwk' }).x, 'base64url');
-  }
-  const x = pub.toString('base64url');
-  const privateKey = crypto.createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d, x }, format: 'jwk' });
+  if (secret.length !== 32) throw new Error('Ed25519 secret must be 32 bytes');
+  const privateKey = crypto.createPrivateKey({
+    key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), secret]),
+    format: 'der',
+    type: 'pkcs8',
+  });
+  const derivedPub = Buffer.from(crypto.createPublicKey(privateKey).export({ format: 'jwk' }).x, 'base64url');
+  if (pub && !pub.equals(derivedPub)) throw new Error('Ed25519 public key does not match secret');
+  pub ??= derivedPub;
   return { pubkey: pub, secret, address: toAddress(pub), privateKey };
 }
 export const sign = (kp, msg) => crypto.sign(null, Buffer.from(msg), kp.privateKey);

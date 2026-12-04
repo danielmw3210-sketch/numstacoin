@@ -169,6 +169,19 @@ In this module the program exports are `PROGRAMS.NFT`, `PROGRAMS.SYSTEM`, `PROGR
 
 ## 5. Copy-paste integration checklist for the Worldtycoon agent
 
+### Exact integration files
+
+* **Backend runtime:** copy the complete `server/l2-solana/` directory,
+  including its `ui/`, `package.json`, and all source modules, to
+  `Worldtycoon/server/l2-solana/`.
+* **Frontend panel:** import
+  `server/l2-solana/ui/l2-experiment.js` from the frontend source tree. The
+  sibling `ui/index.html` is only a standalone preview and is not required.
+* **Testnet-only scripts:** `scripts/start-l2-testnet.sh`,
+  `scripts/check-l2-testnet.mjs`, and `scripts/stop-l2-testnet.sh` are run from
+  the Numista checkout. They are not frontend files or public game routes;
+  adapt their paths/configuration if the game team needs a separate harness.
+
 1. Copy `server/l2-solana/` into `Worldtycoon/server/l2-solana/`. Keep its SQLite DB, key file and logs outside the source checkout (set `NUMISTACOIN_TESTNET_DIR`, `L2_DB_PATH`, `L2_GAME_DB_PATH`, `L2_KEYS_FILE`).
 2. Ensure Node.js 22.13+ in the server runtime. No `npm install` is required. Start the L2 service as a separate process with `node server/l2-solana/server.js`; use a process manager for lifecycle/log rotation. The L1+L2 scripts in this repository assume the Numista repo's directory layout and should be adapted to Worldtycoon rather than copied blindly.
 3. Configure the game's API client to send `X-Game-Layer: l2` only while the selected mode is `l2`. Example helper:
@@ -189,6 +202,114 @@ In this module the program exports are `PROGRAMS.NFT`, `PROGRAMS.SYSTEM`, `PROGR
 5. Add the L2 panel mount from the previous section in a separate route/tab/drawer. Use `VITE_ENABLE_L2_EXPERIMENT=true` only in the experimental frontend build. Dispose its refresh timer when unmounted.
 6. Route the existing game's actions to `/api/<action>` with the layer header, or call `/api/l2/game/<action>` explicitly. Ensure the authenticated player identity is server-verified. Produce the action's validated resulting docs and pass them in `patch`; the current backend does not execute Worldtycoon game rules.
 7. Test a read (`GET /api/l2/game/players`), a register/action, and a document read; then test switching back to L1 and verify no L2 header is sent. Finally test with `node server/l2-solana/test-solana-l2.mjs` and `node scripts/check-l2-testnet.mjs`.
+
+### Exact bridge, staking, Stratum, NFT, and game payloads
+
+Amounts are decimal strings in atomic units (`10^12` atomic units per NUM).
+Transaction instruction objects below must be placed in a signed transaction
+and submitted to `POST /api/l2/tx`; unsigned instructions are not accepted.
+
+Request a deposit address:
+
+```http
+GET /api/l2/bridge/deposit-address?address=numL2_<recipient-public-key>
+```
+
+Response:
+
+```json
+{"paymentId":"<8-byte-hex-payment-id>","l1Address":"<integrated-L1-address>"}
+```
+
+After the user sends a shielded L1 payment to `l1Address`, the bridge credits
+the recipient 1:1 after the confirmation threshold.
+
+An L2-to-L1 exit is a user-signed instruction:
+
+```json
+{
+  "program":"Bridge",
+  "type":"bridge_withdraw",
+  "args":{
+    "from":"numL2_<sender>",
+    "amount":"1000000000000",
+    "l1Address":"<fresh-L1-stealth-address>",
+    "nonce":1
+  }
+}
+```
+
+The full signed transaction is posted as
+`{"tx":{"feePayer":"numL2_<sender>","recentBlockhash":"<recent-blockhash>","instructions":[<instruction>],"signatures":{"numL2_<sender>":"<base64-ed25519-signature>"}}}`
+to `/api/l2/tx?wait=1`. The response is
+`{"signature":"<transaction-signature>","result":<receipt-or-null>}`.
+The exit is rejected if its amount exceeds `deposited - withdrawn`; accepted
+exits are paid only after their L2 epoch is anchored on L1. `GET
+/api/l2/bridge/status` returns
+`{"deposited":"<atomic>","withdrawn":"<atomic>","backing":"<atomic>","pendingExits":0,"authority":"numL2_<key>","lastAnchoredEpoch":-1}`.
+
+Staking uses the following `Stake` instructions; each instruction is submitted
+in the same signed-transaction envelope:
+
+```json
+{"program":"Stake","type":"stake_deposit","args":{"validator":"numL2_<validator>","amount":"1000000000000","commissionBps":1000}}
+{"program":"Stake","type":"stake_delegate","args":{"delegator":"numL2_<delegator>","validator":"numL2_<validator>","amount":"1000000000000"}}
+{"program":"Stake","type":"stake_unstake","args":{"delegator":"numL2_<delegator>","validator":"numL2_<validator>","amount":"1000000000000"}}
+{"program":"Stake","type":"stake_withdraw","args":{"delegator":"numL2_<delegator>","validator":"numL2_<validator>"}}
+```
+
+The validator signs `stake_deposit`; the delegator signs the other
+instructions. `stake_withdraw` only succeeds after the configured two-epoch
+cooldown.
+
+Connect a GPU-prover client to `stratum+tcp://<reachable-host>:3335` (the
+server binds `0.0.0.0`; that wildcard is not a remote client address). Each
+message is JSON followed by a newline:
+
+```json
+{"id":1,"method":"mining.subscribe","params":["agent/1.0"]}
+{"id":2,"method":"mining.authorize","params":["numL2_<prover>.worker","x"]}
+{"id":3,"method":"mining.submit","params":["numL2_<prover>.worker","<job-id>","<nonce-hex>"]}
+```
+
+Subscribe response:
+`{"id":1,"result":[[["mining.notify","numl2"]],"extranonce",8],"error":null}`.
+Authorization and accepted shares reply with `result: true`; active work is
+sent as `mining.set_target` and `mining.notify`. The current proof algorithm is
+prototype SHA-256d, not KawPow.
+
+NFT instruction examples (a `royaltyBps` value of `1000` configures a 10%
+creator royalty for that collection):
+
+```json
+{"program":"MetaplexNft","type":"createCollection","args":{"creator":"numL2_<creator>","name":"Example","symbol":"EX","royaltyBps":1000,"maxSupply":0,"nonce":42}}
+{"program":"MetaplexNft","type":"mint","args":{"collectionId":"<collection-id>","serial":0,"owner":"numL2_<owner>","metadataUri":"https://example.invalid/nft/0","attributes":{"itemId":"example-0"}}}
+{"program":"MetaplexNft","type":"swap","args":{"mintId":"<mint-id>","seller":"numL2_<seller>","buyer":"numL2_<buyer>","price":"2500000000000"}}
+```
+
+Creator signs collection creation; the collection mint authority signs mint;
+both seller and buyer sign swap. Swap atomically transfers the NFT and price,
+crediting the configured royalty. Royalties are collection-configurable; the
+built-in Worldtycoon collection defaults to 5%, not 10%.
+
+Fast L2 game actions use the existing `/api/<game-action>` route with
+`X-Game-Layer: l2`, or can be posted directly to `/api/l2/game/<game-action>`:
+
+```http
+POST /api/plots/buy
+X-Game-Layer: l2
+Content-Type: application/json
+```
+
+```json
+{"player":"numL2_<player>","payload":{"x":3,"y":4},"patch":[{"ns":"plots","id":"3:4","doc":{"x":3,"y":4,"level":1}}]}
+```
+
+The L2 route is `/api/l2/game/plots/buy`; the waited game-relay response is
+`{"signature":"<transaction-signature>","status":"finalized","err":null,"slot":123,"events":[{"game":true,"type":"game_action","player":"numL2_<player>","action":"plots/buy","seq":1}]}`.
+On the WebSocket `/ws`, `slotSubscribe` is acknowledged with
+`{"jsonrpc":"2.0","id":1,"result":1}` and subsequent events have the shape
+`{"method":"slotNotification","params":{"slot":123,"epoch":3,"hash":"<block-hash>","txCount":1}}`.
 
 ## 6. Important prototype limits
 
