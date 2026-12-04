@@ -28,7 +28,7 @@ function loadKeys(file) {
   return keys;
 }
 
-export async function createNode(overrides = {}, { keysFile = null, l1 = null, listen = true, serveUi = true } = {}) {
+export async function createNode(overrides = {}, { keysFile = null, vaultKey = null, l1 = null, listen = true, serveUi = true } = {}) {
   const cfg = loadConfig(overrides);
   const keys = loadKeys(keysFile);
   const runtime = new Runtime(cfg, { treasury: keys.admin.address, bridgeAuthority: keys.bridge.address });
@@ -40,6 +40,7 @@ export async function createNode(overrides = {}, { keysFile = null, l1 = null, l
   const consensus = new HybridConsensus({ runtime, l1, cfg });
   const stratum = new StratumServer({ consensus, cfg });
   const bridge = new Bridge({ runtime, consensus, l1, authorityKeypair: keys.bridge, cfg });
+  bridge.vaultKey = vaultKey ?? process.env.L1_VAULT_PUBKEY ?? null;
   const rpc = new L2Server({
     runtime, consensus, bridge, stratum, cfg, gameAuthority: keys.admin,
     staticDir: serveUi ? path.join(here, 'ui') : null,
