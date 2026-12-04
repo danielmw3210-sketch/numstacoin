@@ -21,7 +21,7 @@ stop_pidfile() {
   local cmd
   cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
   case "$name" in
-    numistad) [[ "$cmd" == *"numistad"* && "$cmd" == *"$DATA_DIR/l1"* ]] ;;
+    monerod) [[ "$cmd" == *"monerod"* && "$cmd" == *"$DATA_DIR/l1"* ]] ;;
     wallet-rpc) [[ "$cmd" == *"wallet-rpc"* && "$cmd" == *"58083"* ]] ;;
     l2-node) [[ "$cmd" == *"$ROOT/server/l2-solana/server.js"* ]] &&
       tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -Fxq "NUMISTACOIN_TESTNET_DIR=$DATA_DIR" ;;
@@ -42,4 +42,4 @@ stop_pidfile() {
 # Stop clients before their L1 dependency. No broad pkill/killall is used.
 stop_pidfile l2-node
 stop_pidfile wallet-rpc
-stop_pidfile numistad
+stop_pidfile monerod

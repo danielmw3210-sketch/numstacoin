@@ -4,25 +4,25 @@ This handoff describes the experimental stack on `exp/solana-l2-privacy-bridge`.
 
 ## 1. Start the isolated testnet
 
-Requirements: Node.js 22.13+ (uses built-in `node:sqlite`), a built experimental `numistad`, and optionally `monero-wallet-rpc` plus a dedicated testnet wallet. The v2 testnet activation default is height 2,000,000; for a fresh local test chain, build the testnet daemon with `HF_V2_NFT_LAYER_TESTNET_HEIGHT=1` so the experimental hardfork activates immediately.
+Requirements: Node.js 22.13+ (uses built-in `node:sqlite`), a built experimental `monerod` (the CMake target is `daemon`, with output name `monerod`), and optionally `monero-wallet-rpc` plus a dedicated testnet wallet. The v2 testnet activation default is height 2,000,000; for a fresh local test chain, build the testnet daemon with `HF_V2_NFT_LAYER_TESTNET_HEIGHT=1` so the experimental hardfork activates immediately.
 
 ```bash
-# From the Numista repo. Override NUMISTAD_BIN if your build output differs.
-NUMISTAD_BIN="$PWD/build/Linux/release/bin/numistad" scripts/start-l2-testnet.sh
+# From the Numista repo. Override MONEROD_BIN if your build output differs.
+MONEROD_BIN="$PWD/build/Linux/release/bin/monerod" scripts/start-l2-testnet.sh
 node scripts/check-l2-testnet.mjs
 node scripts/check-l2-testnet.mjs --require-hf-v2
 node server/l2-solana/test-solana-l2.mjs
 scripts/stop-l2-testnet.sh
 ```
 
-For a clean build with immediate testnet activation, configure a separate build directory with `-DCMAKE_CXX_FLAGS=-DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1` and build the daemon target there; set `NUMISTAD_BIN` to that binary. Use that binary only with the isolated testnet data directory and ports below.
+For a clean build with immediate testnet activation, configure a separate build directory with `-DCMAKE_CXX_FLAGS=-DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1` and build the daemon target `daemon` there; set `MONEROD_BIN` to the resulting `monerod` binary. `NUMISTAD_BIN` is also accepted as a compatibility alias. Use that binary only with the isolated testnet data directory and ports below.
 
 The launcher uses `~/.numstacoin-testnet` (or `NUMISTACOIN_TESTNET_DIR`) for the L1 data, L2 databases, admin/bridge keys, PID files, and logs. It binds L1 RPC and P2P to loopback and refuses if ports `48080–48083` are listening or any configured experiment port is occupied. It never uses the production data directory. Logs/PIDs are in `$NUMISTACOIN_TESTNET_DIR/run/`.
 
 To enable wallet-RPC bridge calls, provide a **pre-created dedicated testnet** wallet:
 
 ```bash
-NUMISTAD_BIN="$PWD/build/Linux/release/bin/numistad" \
+MONEROD_BIN="$PWD/build/Linux/release/bin/monerod" \
 NUMISTA_WALLET_RPC_BIN="/path/to/monero-wallet-rpc" \
 NUMISTA_TESTNET_WALLET_FILE="$HOME/.numstacoin-testnet/bridge-vault" \
 scripts/start-l2-testnet.sh

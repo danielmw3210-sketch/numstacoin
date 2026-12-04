@@ -65,10 +65,10 @@ start_process() {
   echo "Started $name (pid $pid); log: $logfile"
 }
 
-NUMISTAD="$(find_binary numistad "${NUMISTAD_BIN:-}")"
-start_process numistad "$NUMISTAD" \
+MONEROD="$(find_binary monerod "${NUMISTAD_BIN:-${MONEROD_BIN:-}}")"
+start_process monerod "$MONEROD" \
   --testnet --non-interactive --no-igd \
-  --data-dir "$L1_DIR" --log-file "$RUN_DIR/numistad.log" \
+  --data-dir "$L1_DIR" --log-file "$RUN_DIR/monerod.log" \
   --p2p-bind-ip 127.0.0.1 --p2p-bind-port "$L1_P2P_PORT" \
   --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$L1_RPC_PORT"
 
