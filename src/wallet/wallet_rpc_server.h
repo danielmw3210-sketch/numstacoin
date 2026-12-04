@@ -92,6 +92,12 @@ namespace tools
         MAP_JON_RPC_WE("frozen",             on_frozen,             wallet_rpc::COMMAND_RPC_FROZEN)
         MAP_JON_RPC_WE("transfer",           on_transfer,           wallet_rpc::COMMAND_RPC_TRANSFER)
         MAP_JON_RPC_WE("numista_asset_operation", on_numista_asset_operation, wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION)
+        MAP_JON_RPC_WE("create_collection", on_create_collection, wallet_rpc::COMMAND_RPC_CREATE_COLLECTION)
+        MAP_JON_RPC_WE("mint_nft", on_mint_nft, wallet_rpc::COMMAND_RPC_MINT_NFT)
+        MAP_JON_RPC_WE("transfer_nft", on_transfer_nft, wallet_rpc::COMMAND_RPC_TRANSFER_NFT)
+        MAP_JON_RPC_WE("burn_nft", on_burn_nft, wallet_rpc::COMMAND_RPC_BURN_NFT)
+        MAP_JON_RPC_WE("l2_anchor_state_root", on_l2_anchor_state_root, wallet_rpc::COMMAND_RPC_L2_ANCHOR_STATE_ROOT)
+        MAP_JON_RPC_WE("l2_bridge_exit", on_l2_bridge_exit, wallet_rpc::COMMAND_RPC_L2_BRIDGE_EXIT)
         MAP_JON_RPC_WE("transfer_split",     on_transfer_split,     wallet_rpc::COMMAND_RPC_TRANSFER_SPLIT)
         MAP_JON_RPC_WE("sign_transfer",      on_sign_transfer,      wallet_rpc::COMMAND_RPC_SIGN_TRANSFER)
         MAP_JON_RPC_WE("describe_transfer",  on_describe_transfer,  wallet_rpc::COMMAND_RPC_DESCRIBE_TRANSFER)
@@ -192,6 +198,13 @@ namespace tools
       bool on_thaw(const wallet_rpc::COMMAND_RPC_THAW::request& req, wallet_rpc::COMMAND_RPC_THAW::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
       bool on_frozen(const wallet_rpc::COMMAND_RPC_FROZEN::request& req, wallet_rpc::COMMAND_RPC_FROZEN::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
       bool on_transfer(const wallet_rpc::COMMAND_RPC_TRANSFER::request& req, wallet_rpc::COMMAND_RPC_TRANSFER::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
+      bool on_create_collection(const wallet_rpc::COMMAND_RPC_CREATE_COLLECTION::request& req, wallet_rpc::COMMAND_RPC_CREATE_COLLECTION::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("create_collection", req, res, er); }
+      bool on_mint_nft(const wallet_rpc::COMMAND_RPC_MINT_NFT::request& req, wallet_rpc::COMMAND_RPC_MINT_NFT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("mint_nft", req, res, er); }
+      bool on_transfer_nft(const wallet_rpc::COMMAND_RPC_TRANSFER_NFT::request& req, wallet_rpc::COMMAND_RPC_TRANSFER_NFT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("transfer_nft", req, res, er); }
+      bool on_burn_nft(const wallet_rpc::COMMAND_RPC_BURN_NFT::request& req, wallet_rpc::COMMAND_RPC_BURN_NFT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("burn_nft", req, res, er); }
+      bool on_l2_anchor_state_root(const wallet_rpc::COMMAND_RPC_L2_ANCHOR_STATE_ROOT::request& req, wallet_rpc::COMMAND_RPC_L2_ANCHOR_STATE_ROOT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("l2_anchor_state_root", req, res, er); }
+      bool on_l2_bridge_exit(const wallet_rpc::COMMAND_RPC_L2_BRIDGE_EXIT::request& req, wallet_rpc::COMMAND_RPC_L2_BRIDGE_EXIT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("l2_bridge_exit", req, res, er); }
+      bool nft_operation(const std::string& action, const wallet_rpc::COMMAND_RPC_NFT_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NFT_OPERATION::response& res, epee::json_rpc::error& er);
       bool on_numista_asset_operation(const wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
       bool on_transfer_split(const wallet_rpc::COMMAND_RPC_TRANSFER_SPLIT::request& req, wallet_rpc::COMMAND_RPC_TRANSFER_SPLIT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
       bool on_sign_transfer(const wallet_rpc::COMMAND_RPC_SIGN_TRANSFER::request& req, wallet_rpc::COMMAND_RPC_SIGN_TRANSFER::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);

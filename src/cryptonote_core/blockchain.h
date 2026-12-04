@@ -53,6 +53,7 @@
 #include "rolling_median.h"
 #include "cryptonote_basic/cryptonote_basic.h"
 #include "cryptonote_basic/numista_assets.h"
+#include "cryptonote_basic/nft_ledger.h"
 #include "common/powerof.h"
 #include "common/util.h"
 #include "cryptonote_protocol/cryptonote_protocol_defs.h"
@@ -65,6 +66,7 @@
 #include "checkpoints/checkpoints.h"
 #include "cryptonote_basic/hardfork.h"
 #include "blockchain_db/blockchain_db.h"
+#include "stamina_system.h"
 
 namespace tools { class Notify; }
 
@@ -345,6 +347,40 @@ namespace cryptonote
      * @return number of blocks whose difficulties got corrected
      */
     size_t recalculate_difficulties(boost::optional<uint64_t> start_height = boost::none);
+
+    /**
+     * @brief get stamina system instance
+     *
+     * @return reference to the stamina system
+     */
+    StaminaSystem& get_stamina_system() { return m_stamina_system; }
+
+    /**
+     * @brief get const stamina system instance
+     *
+     * @return const reference to the stamina system
+     */
+    const StaminaSystem& get_stamina_system() const { return m_stamina_system; }
+
+    /**
+     * @brief check if a player can perform an action requiring stamina
+     *
+     * @param username the player's username
+     * @param action_type the type of action being performed
+     *
+     * @return true if player has enough stamina, false otherwise
+     */
+    bool can_perform_stamina_action(const std::string& username, const std::string& action_type);
+
+    /**
+     * @brief consume stamina for a player action
+     *
+     * @param username the player's username
+     * @param action_type the type of action being performed
+     *
+     * @return true if stamina was consumed successfully, false otherwise
+     */
+    bool consume_player_stamina(const std::string& username, const std::string& action_type);
 
     /**
      * @brief adds a block to the blockchain
@@ -653,6 +689,13 @@ namespace cryptonote
       bool kept_by_block = false) const;
 
     bool check_numista_asset_tx(const transaction& tx) const;
+    /** Hardfork v2: validates NFT tx_extra operations against the current NFT ledger and activation height. */
+    bool check_nft_tx(const transaction& tx) const;
+    bool get_nft(const crypto::hash& mint_id, nft_record& record) const;
+    bool get_nft_collection(const crypto::hash& collection_id, nft_collection_record& record) const;
+    std::vector<crypto::hash> get_nfts_by_owner(const crypto::public_key& owner) const;
+    bool get_l2_anchor_tip(l2_anchor_record& record) const;
+    bool get_bridge_exit(const crypto::hash& exit_id, bridge_exit_record& record) const;
     bool get_numista_asset(const crypto::hash& asset_id, numista_asset_record& record) const;
     bool get_numista_asset_balance(const crypto::hash& asset_id, const std::string& username, uint64_t& balance) const;
     bool get_numista_asset_username_key(const std::string& username, crypto::public_key& key) const;
@@ -1190,9 +1233,13 @@ namespace cryptonote
 
     tx_memory_pool& m_tx_pool;
     numista_asset_ledger m_numista_assets;
+    nft_ledger m_nft_ledger;
     crypto::public_key m_numista_asset_issuer_key = crypto::public_key{};
 
     mutable epee::critical_section m_blockchain_lock; // TODO: add here reader/writer lock
+
+    // Stamina system for game mechanics
+    StaminaSystem m_stamina_system;
 
     // main chain
     size_t m_current_block_cumul_weight_limit;
@@ -1371,6 +1418,7 @@ namespace cryptonote
       uint64_t* pmax_used_block_height = NULL) const;
 
     bool rebuild_numista_asset_state();
+    bool rebuild_nft_state();
 
     /**
      * @brief performs a blockchain reorganization according to the longest chain rule

@@ -1,0 +1,1847 @@
+diff --git a/src/rpc/core_rpc_server.h b/src/rpc/core_rpc_server.h
+index 028bca8..8a85b4f 100644
+--- a/src/rpc/core_rpc_server.h
++++ b/src/rpc/core_rpc_server.h
+@@ -160,6 +160,11 @@ namespace cryptonote
+         MAP_JON_RPC_WE("get_numista_asset", on_get_numista_asset, COMMAND_RPC_GET_NUMISTA_ASSET)
+         MAP_JON_RPC_WE("get_numista_asset_balance", on_get_numista_asset_balance, COMMAND_RPC_GET_NUMISTA_ASSET_BALANCE)
+         MAP_JON_RPC_WE("get_numista_asset_username_key", on_get_numista_asset_username_key, COMMAND_RPC_GET_NUMISTA_ASSET_USERNAME_KEY)
++        MAP_JON_RPC_WE("get_nft_mint", on_get_nft_mint, COMMAND_RPC_GET_NFT_MINT)
++        MAP_JON_RPC_WE("get_nfts_by_owner", on_get_nfts_by_owner, COMMAND_RPC_GET_NFTS_BY_OWNER)
++        MAP_JON_RPC_WE("get_collection_stats", on_get_collection_stats, COMMAND_RPC_GET_COLLECTION_STATS)
++        MAP_JON_RPC_WE("get_l2_anchor", on_get_l2_anchor, COMMAND_RPC_GET_L2_ANCHOR)
++        MAP_JON_RPC_WE("get_bridge_exit", on_get_bridge_exit, COMMAND_RPC_GET_BRIDGE_EXIT)
+         MAP_JON_RPC_WE("hard_fork_info",         on_hard_fork_info,             COMMAND_RPC_HARD_FORK_INFO)
+         MAP_JON_RPC_WE_IF("set_bans",            on_set_bans,                   COMMAND_RPC_SETBANS, !m_restricted)
+         MAP_JON_RPC_WE_IF("get_bans",            on_get_bans,                   COMMAND_RPC_GETBANS, !m_restricted)
+@@ -233,6 +238,11 @@ namespace cryptonote
+     bool on_get_info_json(const COMMAND_RPC_GET_INFO::request& req, COMMAND_RPC_GET_INFO::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+     bool on_get_numista_asset(const COMMAND_RPC_GET_NUMISTA_ASSET::request& req, COMMAND_RPC_GET_NUMISTA_ASSET::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+     bool on_get_numista_asset_balance(const COMMAND_RPC_GET_NUMISTA_ASSET_BALANCE::request& req, COMMAND_RPC_GET_NUMISTA_ASSET_BALANCE::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
++    bool on_get_nft_mint(const COMMAND_RPC_GET_NFT_MINT::request& req, COMMAND_RPC_GET_NFT_MINT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
++    bool on_get_nfts_by_owner(const COMMAND_RPC_GET_NFTS_BY_OWNER::request& req, COMMAND_RPC_GET_NFTS_BY_OWNER::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
++    bool on_get_collection_stats(const COMMAND_RPC_GET_COLLECTION_STATS::request& req, COMMAND_RPC_GET_COLLECTION_STATS::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
++    bool on_get_l2_anchor(const COMMAND_RPC_GET_L2_ANCHOR::request& req, COMMAND_RPC_GET_L2_ANCHOR::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
++    bool on_get_bridge_exit(const COMMAND_RPC_GET_BRIDGE_EXIT::request& req, COMMAND_RPC_GET_BRIDGE_EXIT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+     bool on_get_numista_asset_username_key(const COMMAND_RPC_GET_NUMISTA_ASSET_USERNAME_KEY::request& req, COMMAND_RPC_GET_NUMISTA_ASSET_USERNAME_KEY::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+     bool on_hard_fork_info(const COMMAND_RPC_HARD_FORK_INFO::request& req, COMMAND_RPC_HARD_FORK_INFO::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+     bool on_set_bans(const COMMAND_RPC_SETBANS::request& req, COMMAND_RPC_SETBANS::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+diff --git a/src/rpc/core_rpc_server_commands_defs.h b/src/rpc/core_rpc_server_commands_defs.h
+index 91d99c8..ca604be 100644
+--- a/src/rpc/core_rpc_server_commands_defs.h
++++ b/src/rpc/core_rpc_server_commands_defs.h
+@@ -854,6 +854,171 @@ inline const std::string get_rpc_status(const bool trusted_daemon, const std::st
+     typedef epee::misc_utils::struct_init<response_t> response;
+   };
+   //-----------------------------------------------
++  struct COMMAND_RPC_GET_NFT_MINT
++  {
++    struct request_t: public rpc_request_base
++    {
++      std::string mint_id;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_request_base)
++        KV_SERIALIZE(mint_id)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<request_t> request;
++
++    struct response_t: public rpc_response_base
++    {
++      bool found;
++      std::string mint_id;
++      std::string collection_id;
++      uint64_t serial;
++      std::string owner_pubkey;
++      std::string metadata_uri;
++      std::string attributes;
++      uint64_t sequence;
++      bool burned;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_response_base)
++        KV_SERIALIZE(found)
++        KV_SERIALIZE(mint_id)
++        KV_SERIALIZE(collection_id)
++        KV_SERIALIZE(serial)
++        KV_SERIALIZE(owner_pubkey)
++        KV_SERIALIZE(metadata_uri)
++        KV_SERIALIZE(attributes)
++        KV_SERIALIZE(sequence)
++        KV_SERIALIZE(burned)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<response_t> response;
++  };
++  //-----------------------------------------------
++  struct COMMAND_RPC_GET_NFTS_BY_OWNER
++  {
++    struct request_t: public rpc_request_base
++    {
++      std::string owner_pubkey;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_request_base)
++        KV_SERIALIZE(owner_pubkey)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<request_t> request;
++
++    struct response_t: public rpc_response_base
++    {
++      std::vector<std::string> mint_ids;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_response_base)
++        KV_SERIALIZE(mint_ids)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<response_t> response;
++  };
++  //-----------------------------------------------
++  struct COMMAND_RPC_GET_COLLECTION_STATS
++  {
++    struct request_t: public rpc_request_base
++    {
++      std::string collection_id;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_request_base)
++        KV_SERIALIZE(collection_id)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<request_t> request;
++
++    struct response_t: public rpc_response_base
++    {
++      bool found;
++      std::string collection_id;
++      std::string name;
++      std::string creator_pubkey;
++      std::string mint_authority;
++      uint32_t royalty_bps;
++      uint64_t max_supply;
++      uint64_t minted;
++      uint64_t burned;
++      bool mutable_metadata;
++      uint64_t royalties_accrued;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_response_base)
++        KV_SERIALIZE(found)
++        KV_SERIALIZE(collection_id)
++        KV_SERIALIZE(name)
++        KV_SERIALIZE(creator_pubkey)
++        KV_SERIALIZE(mint_authority)
++        KV_SERIALIZE(royalty_bps)
++        KV_SERIALIZE(max_supply)
++        KV_SERIALIZE(minted)
++        KV_SERIALIZE(burned)
++        KV_SERIALIZE(mutable_metadata)
++        KV_SERIALIZE(royalties_accrued)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<response_t> response;
++  };
++  //-----------------------------------------------
++  struct COMMAND_RPC_GET_L2_ANCHOR
++  {
++    struct request_t: public rpc_request_base
++    {
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_request_base)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<request_t> request;
++
++    struct response_t: public rpc_response_base
++    {
++      bool found;
++      uint64_t l2_epoch;
++      uint64_t l2_slot;
++      std::string state_root;
++      std::string prev_root;
++      std::string checkpoint_hash;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_response_base)
++        KV_SERIALIZE(found)
++        KV_SERIALIZE(l2_epoch)
++        KV_SERIALIZE(l2_slot)
++        KV_SERIALIZE(state_root)
++        KV_SERIALIZE(prev_root)
++        KV_SERIALIZE(checkpoint_hash)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<response_t> response;
++  };
++  //-----------------------------------------------
++  struct COMMAND_RPC_GET_BRIDGE_EXIT
++  {
++    struct request_t: public rpc_request_base
++    {
++      std::string exit_id;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_request_base)
++        KV_SERIALIZE(exit_id)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<request_t> request;
++
++    struct response_t: public rpc_response_base
++    {
++      bool settled;
++      uint64_t l2_epoch;
++      uint64_t amount;
++      std::string dest_hash;
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_PARENT(rpc_response_base)
++        KV_SERIALIZE(settled)
++        KV_SERIALIZE(l2_epoch)
++        KV_SERIALIZE(amount)
++        KV_SERIALIZE(dest_hash)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<response_t> response;
++  };
++  //-----------------------------------------------
+   struct COMMAND_RPC_GET_NET_STATS
+   {
+     struct request_t: public rpc_request_base
+diff --git a/src/rpc/core_rpc_server.cpp b/src/rpc/core_rpc_server.cpp
+index 53aab90..208678c 100644
+--- a/src/rpc/core_rpc_server.cpp
++++ b/src/rpc/core_rpc_server.cpp
+@@ -2371,6 +2371,112 @@ namespace cryptonote
+     return true;
+   }
+   //------------------------------------------------------------------------------------------------------------------------------
++  bool core_rpc_server::on_get_nft_mint(const COMMAND_RPC_GET_NFT_MINT::request& req, COMMAND_RPC_GET_NFT_MINT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
++  {
++    crypto::hash mint_id;
++    if (!epee::string_tools::hex_to_pod(req.mint_id, mint_id))
++    {
++      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
++      error_resp.message = "Invalid NFT mint ID";
++      return false;
++    }
++    nft_record record;
++    res.found = m_core.get_blockchain_storage().get_nft(mint_id, record);
++    if (res.found)
++    {
++      res.mint_id = req.mint_id;
++      res.collection_id = epee::string_tools::pod_to_hex(record.collection_id);
++      res.serial = record.serial;
++      res.owner_pubkey = epee::string_tools::pod_to_hex(record.owner_pubkey);
++      res.metadata_uri = record.metadata_uri;
++      res.attributes = record.attributes;
++      res.sequence = record.sequence;
++      res.burned = record.burned;
++    }
++    res.status = CORE_RPC_STATUS_OK;
++    return true;
++  }
++  //------------------------------------------------------------------------------------------------------------------------------
++  bool core_rpc_server::on_get_nfts_by_owner(const COMMAND_RPC_GET_NFTS_BY_OWNER::request& req, COMMAND_RPC_GET_NFTS_BY_OWNER::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
++  {
++    crypto::public_key owner;
++    if (!epee::string_tools::hex_to_pod(req.owner_pubkey, owner))
++    {
++      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
++      error_resp.message = "Invalid owner public key";
++      return false;
++    }
++    for (const crypto::hash& id : m_core.get_blockchain_storage().get_nfts_by_owner(owner))
++      res.mint_ids.push_back(epee::string_tools::pod_to_hex(id));
++    res.status = CORE_RPC_STATUS_OK;
++    return true;
++  }
++  //------------------------------------------------------------------------------------------------------------------------------
++  bool core_rpc_server::on_get_collection_stats(const COMMAND_RPC_GET_COLLECTION_STATS::request& req, COMMAND_RPC_GET_COLLECTION_STATS::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
++  {
++    crypto::hash collection_id;
++    if (!epee::string_tools::hex_to_pod(req.collection_id, collection_id))
++    {
++      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
++      error_resp.message = "Invalid collection ID";
++      return false;
++    }
++    nft_collection_record record;
++    res.found = m_core.get_blockchain_storage().get_nft_collection(collection_id, record);
++    if (res.found)
++    {
++      res.collection_id = req.collection_id;
++      res.name = record.name;
++      res.creator_pubkey = epee::string_tools::pod_to_hex(record.creator_pubkey);
++      res.mint_authority = epee::string_tools::pod_to_hex(record.mint_authority);
++      res.royalty_bps = record.royalty_bps;
++      res.max_supply = record.max_supply;
++      res.minted = record.minted;
++      res.burned = record.burned;
++      res.mutable_metadata = record.mutable_metadata;
++      res.royalties_accrued = record.royalties_accrued;
++    }
++    res.status = CORE_RPC_STATUS_OK;
++    return true;
++  }
++  //------------------------------------------------------------------------------------------------------------------------------
++  bool core_rpc_server::on_get_l2_anchor(const COMMAND_RPC_GET_L2_ANCHOR::request& req, COMMAND_RPC_GET_L2_ANCHOR::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
++  {
++    l2_anchor_record record;
++    res.found = m_core.get_blockchain_storage().get_l2_anchor_tip(record);
++    if (res.found)
++    {
++      res.l2_epoch = record.l2_epoch;
++      res.l2_slot = record.l2_slot;
++      res.state_root = epee::string_tools::pod_to_hex(record.state_root);
++      res.prev_root = epee::string_tools::pod_to_hex(record.prev_root);
++      res.checkpoint_hash = epee::string_tools::pod_to_hex(record.checkpoint_hash);
++    }
++    res.status = CORE_RPC_STATUS_OK;
++    return true;
++  }
++  //------------------------------------------------------------------------------------------------------------------------------
++  bool core_rpc_server::on_get_bridge_exit(const COMMAND_RPC_GET_BRIDGE_EXIT::request& req, COMMAND_RPC_GET_BRIDGE_EXIT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
++  {
++    crypto::hash exit_id;
++    if (!epee::string_tools::hex_to_pod(req.exit_id, exit_id))
++    {
++      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
++      error_resp.message = "Invalid bridge exit ID";
++      return false;
++    }
++    bridge_exit_record record;
++    res.settled = m_core.get_blockchain_storage().get_bridge_exit(exit_id, record);
++    if (res.settled)
++    {
++      res.l2_epoch = record.l2_epoch;
++      res.amount = record.amount;
++      res.dest_hash = epee::string_tools::pod_to_hex(record.dest_hash);
++    }
++    res.status = CORE_RPC_STATUS_OK;
++    return true;
++  }
++  //------------------------------------------------------------------------------------------------------------------------------
+   bool core_rpc_server::on_hard_fork_info(const COMMAND_RPC_HARD_FORK_INFO::request& req, COMMAND_RPC_HARD_FORK_INFO::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
+   {
+     RPC_TRACKER(hard_fork_info);
+diff --git a/src/wallet/wallet_rpc_server_commands_defs.h b/src/wallet/wallet_rpc_server_commands_defs.h
+index c91cf31..e651c32 100644
+--- a/src/wallet/wallet_rpc_server_commands_defs.h
++++ b/src/wallet/wallet_rpc_server_commands_defs.h
+@@ -677,6 +677,72 @@ namespace wallet_rpc
+     typedef epee::misc_utils::struct_init<response_t> response;
+   };
+ 
++  // Hardfork v2 NFT / L2 anchor / bridge-exit operations. Every JSON-RPC method below (create_collection,
++  // mint_nft, transfer_nft, burn_nft, l2_anchor_state_root, l2_bridge_exit) shares this request.
++  struct COMMAND_RPC_NFT_OPERATION
++  {
++    struct request_t
++    {
++      std::string collection_id, mint_id, name, mint_authority, owner_pubkey, to_pubkey;
++      std::string metadata_uri, attributes, state_root, prev_root, checkpoint_hash, exit_id, destination;
++      uint64_t creator_nonce, serial, max_supply, sale_price, sequence, l2_epoch, l2_slot, amount;
++      uint32_t royalty_bps;
++      bool mutable_metadata;
++      uint32_t account_index;
++      std::set<uint32_t> subaddr_indices;
++      uint32_t priority;
++      uint64_t ring_size;
++      bool do_not_relay;
++      bool get_tx_key;
++      bool get_tx_hex;
++      bool get_tx_metadata;
++
++      BEGIN_KV_SERIALIZE_MAP()
++        KV_SERIALIZE_OPT(collection_id, std::string())
++        KV_SERIALIZE_OPT(mint_id, std::string())
++        KV_SERIALIZE_OPT(name, std::string())
++        KV_SERIALIZE_OPT(mint_authority, std::string())
++        KV_SERIALIZE_OPT(owner_pubkey, std::string())
++        KV_SERIALIZE_OPT(to_pubkey, std::string())
++        KV_SERIALIZE_OPT(metadata_uri, std::string())
++        KV_SERIALIZE_OPT(attributes, std::string())
++        KV_SERIALIZE_OPT(state_root, std::string())
++        KV_SERIALIZE_OPT(prev_root, std::string())
++        KV_SERIALIZE_OPT(checkpoint_hash, std::string())
++        KV_SERIALIZE_OPT(exit_id, std::string())
++        KV_SERIALIZE_OPT(destination, std::string())
++        KV_SERIALIZE_OPT(creator_nonce, (uint64_t)0)
++        KV_SERIALIZE_OPT(serial, (uint64_t)0)
++        KV_SERIALIZE_OPT(max_supply, (uint64_t)0)
++        KV_SERIALIZE_OPT(sale_price, (uint64_t)0)
++        KV_SERIALIZE_OPT(sequence, (uint64_t)0)
++        KV_SERIALIZE_OPT(l2_epoch, (uint64_t)0)
++        KV_SERIALIZE_OPT(l2_slot, (uint64_t)0)
++        KV_SERIALIZE_OPT(amount, (uint64_t)0)
++        KV_SERIALIZE_OPT(royalty_bps, (uint32_t)0)
++        KV_SERIALIZE_OPT(mutable_metadata, false)
++        KV_SERIALIZE_OPT(account_index, (uint32_t)0)
++        KV_SERIALIZE_OPT(subaddr_indices, std::set<uint32_t>())
++        KV_SERIALIZE_OPT(priority, (uint32_t)1)
++        KV_SERIALIZE_OPT(ring_size, (uint64_t)0)
++        KV_SERIALIZE_OPT(do_not_relay, false)
++        KV_SERIALIZE_OPT(get_tx_key, false)
++        KV_SERIALIZE_OPT(get_tx_hex, false)
++        KV_SERIALIZE_OPT(get_tx_metadata, false)
++      END_KV_SERIALIZE_MAP()
++    };
++    typedef epee::misc_utils::struct_init<request_t> request;
++
++    typedef single_transfer_response response_t;
++    typedef epee::misc_utils::struct_init<response_t> response;
++  };
++  struct COMMAND_RPC_CREATE_COLLECTION: public COMMAND_RPC_NFT_OPERATION {};
++  struct COMMAND_RPC_MINT_NFT: public COMMAND_RPC_NFT_OPERATION {};
++  struct COMMAND_RPC_TRANSFER_NFT: public COMMAND_RPC_NFT_OPERATION {};
++  struct COMMAND_RPC_BURN_NFT: public COMMAND_RPC_NFT_OPERATION {};
++  struct COMMAND_RPC_L2_ANCHOR_STATE_ROOT: public COMMAND_RPC_NFT_OPERATION {};
++  struct COMMAND_RPC_L2_BRIDGE_EXIT: public COMMAND_RPC_NFT_OPERATION {};
++
+   struct COMMAND_RPC_NUMISTA_ASSET_OPERATION
+   {
+     struct request_t
+diff --git a/src/wallet/wallet_rpc_server.cpp b/src/wallet/wallet_rpc_server.cpp
+index e5c1c50..d176586 100644
+--- a/src/wallet/wallet_rpc_server.cpp
++++ b/src/wallet/wallet_rpc_server.cpp
+@@ -43,6 +43,7 @@
+ 
+ #include "version.h"
+ #include "wallet_rpc_server.h"
++#include "cryptonote_basic/nft_ledger.h"
+ #include "wallet/wallet_args.h"
+ #include "common/command_line.h"
+ #include "common/i18n.h"
+@@ -1456,6 +1457,159 @@ namespace tools
+     return true;
+   }
+   //------------------------------------------------------------------------------------------------------------------------------
++  bool wallet_rpc_server::nft_operation(const std::string& action, const wallet_rpc::COMMAND_RPC_NFT_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NFT_OPERATION::response& res, epee::json_rpc::error& er)
++  {
++    if (m_restricted)
++    {
++      er.code = WALLET_RPC_ERROR_CODE_DENIED;
++      er.message = "Command unavailable in restricted mode.";
++      return false;
++    }
++    if (!m_wallet)
++      return not_open(er);
++    if (!fee_priority_utilities::is_valid(req.priority))
++    {
++      er.code = WALLET_RPC_ERROR_CODE_INVALID_FEE_PRIORITY;
++      er.message = "Invalid priority value. Must be between 0 and 4.";
++      return false;
++    }
++    CHECK_MULTISIG_ENABLED();
++    if (m_wallet->watch_only())
++    {
++      er.code = WALLET_RPC_ERROR_CODE_WATCH_ONLY;
++      er.message = "NFT operations require the spend key; this wallet is watch-only.";
++      return false;
++    }
++
++    const cryptonote::account_keys& keys = m_wallet->get_account().get_keys();
++    const crypto::public_key self_pub = keys.m_account_address.m_spend_public_key;
++    const crypto::secret_key& self_sec = keys.m_spend_secret_key;
++
++    auto bad = [&er](const char* message) {
++      er.code = WALLET_RPC_ERROR_CODE_INVALID_NFT_OPERATION;
++      er.message = message;
++      return false;
++    };
++    auto parse = [](const std::string& hex, auto& pod) { return epee::string_tools::hex_to_pod(hex, pod); };
++
++    std::vector<uint8_t> extra;
++    std::vector<cryptonote::tx_destination_entry> dsts;
++    bool ok = false;
++
++    if (action == "create_collection")
++    {
++      cryptonote::tx_extra_nft_collection op;
++      op.creator_pubkey = self_pub;
++      op.mint_authority = req.mint_authority.empty() ? self_pub : crypto::public_key{};
++      if (!req.mint_authority.empty() && !parse(req.mint_authority, op.mint_authority))
++        return bad("mint_authority must be a 32-byte public key encoded as hex");
++      if (req.royalty_bps > NFT_MAX_ROYALTY_BPS)
++        return bad("royalty_bps must be <= 10000");
++      op.creator_nonce = req.creator_nonce;
++      op.royalty_bps = static_cast<uint16_t>(req.royalty_bps);
++      op.max_supply = req.max_supply;
++      op.mutable_metadata = req.mutable_metadata ? 1 : 0;
++      op.name = req.name;
++      op.collection_id = cryptonote::get_nft_collection_id(self_pub, op.creator_nonce);
++      ok = cryptonote::sign_nft_collection(op, self_pub, self_sec) && cryptonote::add_nft_collection_operation(extra, op);
++    }
++    else if (action == "mint_nft")
++    {
++      cryptonote::tx_extra_nft_mint op;
++      if (!parse(req.collection_id, op.collection_id) || !parse(req.owner_pubkey, op.owner_pubkey))
++        return bad("collection_id and owner_pubkey must be 32-byte values encoded as hex");
++      op.serial = req.serial;
++      op.creator_nonce = req.creator_nonce;
++      op.mint_id = cryptonote::get_nft_mint_id(op.collection_id, op.serial, op.creator_nonce);
++      op.metadata_uri = req.metadata_uri;
++      op.attributes = req.attributes;
++      // The wallet must hold the collection's mint authority key; the chain rejects any other signer.
++      ok = cryptonote::sign_nft_mint(op, self_pub, self_sec) && cryptonote::add_nft_mint_operation(extra, op);
++    }
++    else if (action == "transfer_nft")
++    {
++      cryptonote::tx_extra_nft_transfer op;
++      if (!parse(req.mint_id, op.mint_id) || !parse(req.to_pubkey, op.to_pubkey))
++        return bad("mint_id and to_pubkey must be 32-byte values encoded as hex");
++      op.from_pubkey = self_pub;
++      op.sale_price = req.sale_price;
++      op.sequence = req.sequence;
++      ok = cryptonote::sign_nft_transfer(op, self_pub, self_sec) && cryptonote::add_nft_transfer_operation(extra, op);
++    }
++    else if (action == "burn_nft")
++    {
++      cryptonote::tx_extra_nft_burn op;
++      if (!parse(req.mint_id, op.mint_id))
++        return bad("mint_id must be a 32-byte value encoded as hex");
++      op.owner_pubkey = self_pub;
++      op.sequence = req.sequence;
++      ok = cryptonote::sign_nft_burn(op, self_pub, self_sec) && cryptonote::add_nft_burn_operation(extra, op);
++    }
++    else if (action == "l2_anchor_state_root")
++    {
++      cryptonote::tx_extra_l2_state_root op;
++      if (!parse(req.state_root, op.state_root) || !parse(req.checkpoint_hash, op.checkpoint_hash)
++        || (!req.prev_root.empty() && !parse(req.prev_root, op.prev_root)))
++        return bad("state_root, prev_root and checkpoint_hash must be 32-byte values encoded as hex");
++      op.l2_epoch = req.l2_epoch;
++      op.l2_slot = req.l2_slot;
++      op.authority = self_pub;
++      ok = cryptonote::sign_l2_state_root(op, self_pub, self_sec) && cryptonote::add_l2_state_root_operation(extra, op);
++    }
++    else if (action == "l2_bridge_exit")
++    {
++      cryptonote::tx_extra_bridge_exit op;
++      if (!parse(req.exit_id, op.exit_id))
++        return bad("exit_id must be a 32-byte value encoded as hex");
++      if (!req.amount || req.destination.empty())
++        return bad("amount and destination are required");
++      op.l2_epoch = req.l2_epoch;
++      op.amount = req.amount;
++      op.dest_hash = crypto::cn_fast_hash(req.destination.data(), req.destination.size());
++      op.authority = self_pub;
++      // The payout and the exit marker travel in ONE RingCT transaction: the funds go to a stealth
++      // one-time address, and consensus accepts each exit_id only once.
++      std::list<wallet_rpc::transfer_destination> destinations;
++      destinations.push_back({req.amount, req.destination});
++      if (!validate_transfer(destinations, "", dsts, extra, true, er))
++        return false;
++      ok = cryptonote::sign_bridge_exit(op, self_pub, self_sec) && cryptonote::add_bridge_exit_operation(extra, op);
++    }
++    else
++      return bad("unknown NFT operation");
++
++    if (!ok)
++    {
++      er.code = WALLET_RPC_ERROR_CODE_UNKNOWN_ERROR;
++      er.message = "Failed to build or sign the NFT operation";
++      return false;
++    }
++
++    try
++    {
++      if (dsts.empty())
++        dsts.emplace_back(1, keys.m_account_address, false);
++      const uint64_t mixin = m_wallet->adjust_mixin(req.ring_size ? req.ring_size - 1 : 0);
++      const fee_priority priority = m_wallet->adjust_priority(fee_priority_utilities::from_integral(req.priority));
++      std::vector<wallet2::pending_tx> ptx_vector = m_wallet->create_transactions_2(
++        dsts, mixin, priority, extra, req.account_index, req.subaddr_indices);
++      if (ptx_vector.size() != 1)
++      {
++        er.code = WALLET_RPC_ERROR_CODE_TX_TOO_LARGE;
++        er.message = "NFT operation must fit in one transaction";
++        return false;
++      }
++      return fill_response(ptx_vector, req.get_tx_key, res.tx_key, res.amount, res.amounts_by_dest, res.fee, res.weight,
++        res.multisig_txset, res.unsigned_txset, req.do_not_relay, res.tx_hash, req.get_tx_hex, res.tx_blob,
++        req.get_tx_metadata, res.tx_metadata, res.spent_key_images, er);
++    }
++    catch (const std::exception&)
++    {
++      handle_rpc_exception(std::current_exception(), er, WALLET_RPC_ERROR_CODE_GENERIC_TRANSFER_ERROR);
++      return false;
++    }
++  }
++  //------------------------------------------------------------------------------------------------------------------------------
+   bool wallet_rpc_server::on_numista_asset_operation(const wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::response& res, epee::json_rpc::error& er, const connection_context *ctx)
+   {
+     if (m_restricted)
+diff --git a/src/wallet/wallet_rpc_server_error_codes.h b/src/wallet/wallet_rpc_server_error_codes.h
+index 6d38741..f4d3c72 100644
+--- a/src/wallet/wallet_rpc_server_error_codes.h
++++ b/src/wallet/wallet_rpc_server_error_codes.h
+@@ -85,3 +85,4 @@
+ #define WALLET_RPC_ERROR_CODE_IS_BACKGROUND_SYNCING  -52
+ #define WALLET_RPC_ERROR_CODE_INVALID_FEE_PRIORITY   -53
+ #define WALLET_RPC_ERROR_CODE_INVALID_NUMISTA_ASSET_OPERATION -54
++#define WALLET_RPC_ERROR_CODE_INVALID_NFT_OPERATION -55
+diff --git a/src/wallet/wallet_rpc_server.h b/src/wallet/wallet_rpc_server.h
+index 515e627..c1c3a89 100644
+--- a/src/wallet/wallet_rpc_server.h
++++ b/src/wallet/wallet_rpc_server.h
+@@ -92,6 +92,12 @@ namespace tools
+         MAP_JON_RPC_WE("frozen",             on_frozen,             wallet_rpc::COMMAND_RPC_FROZEN)
+         MAP_JON_RPC_WE("transfer",           on_transfer,           wallet_rpc::COMMAND_RPC_TRANSFER)
+         MAP_JON_RPC_WE("numista_asset_operation", on_numista_asset_operation, wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION)
++        MAP_JON_RPC_WE("create_collection", on_create_collection, wallet_rpc::COMMAND_RPC_CREATE_COLLECTION)
++        MAP_JON_RPC_WE("mint_nft", on_mint_nft, wallet_rpc::COMMAND_RPC_MINT_NFT)
++        MAP_JON_RPC_WE("transfer_nft", on_transfer_nft, wallet_rpc::COMMAND_RPC_TRANSFER_NFT)
++        MAP_JON_RPC_WE("burn_nft", on_burn_nft, wallet_rpc::COMMAND_RPC_BURN_NFT)
++        MAP_JON_RPC_WE("l2_anchor_state_root", on_l2_anchor_state_root, wallet_rpc::COMMAND_RPC_L2_ANCHOR_STATE_ROOT)
++        MAP_JON_RPC_WE("l2_bridge_exit", on_l2_bridge_exit, wallet_rpc::COMMAND_RPC_L2_BRIDGE_EXIT)
+         MAP_JON_RPC_WE("transfer_split",     on_transfer_split,     wallet_rpc::COMMAND_RPC_TRANSFER_SPLIT)
+         MAP_JON_RPC_WE("sign_transfer",      on_sign_transfer,      wallet_rpc::COMMAND_RPC_SIGN_TRANSFER)
+         MAP_JON_RPC_WE("describe_transfer",  on_describe_transfer,  wallet_rpc::COMMAND_RPC_DESCRIBE_TRANSFER)
+@@ -192,6 +198,13 @@ namespace tools
+       bool on_thaw(const wallet_rpc::COMMAND_RPC_THAW::request& req, wallet_rpc::COMMAND_RPC_THAW::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
+       bool on_frozen(const wallet_rpc::COMMAND_RPC_FROZEN::request& req, wallet_rpc::COMMAND_RPC_FROZEN::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
+       bool on_transfer(const wallet_rpc::COMMAND_RPC_TRANSFER::request& req, wallet_rpc::COMMAND_RPC_TRANSFER::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
++      bool on_create_collection(const wallet_rpc::COMMAND_RPC_CREATE_COLLECTION::request& req, wallet_rpc::COMMAND_RPC_CREATE_COLLECTION::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("create_collection", req, res, er); }
++      bool on_mint_nft(const wallet_rpc::COMMAND_RPC_MINT_NFT::request& req, wallet_rpc::COMMAND_RPC_MINT_NFT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("mint_nft", req, res, er); }
++      bool on_transfer_nft(const wallet_rpc::COMMAND_RPC_TRANSFER_NFT::request& req, wallet_rpc::COMMAND_RPC_TRANSFER_NFT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("transfer_nft", req, res, er); }
++      bool on_burn_nft(const wallet_rpc::COMMAND_RPC_BURN_NFT::request& req, wallet_rpc::COMMAND_RPC_BURN_NFT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("burn_nft", req, res, er); }
++      bool on_l2_anchor_state_root(const wallet_rpc::COMMAND_RPC_L2_ANCHOR_STATE_ROOT::request& req, wallet_rpc::COMMAND_RPC_L2_ANCHOR_STATE_ROOT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("l2_anchor_state_root", req, res, er); }
++      bool on_l2_bridge_exit(const wallet_rpc::COMMAND_RPC_L2_BRIDGE_EXIT::request& req, wallet_rpc::COMMAND_RPC_L2_BRIDGE_EXIT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL) { return nft_operation("l2_bridge_exit", req, res, er); }
++      bool nft_operation(const std::string& action, const wallet_rpc::COMMAND_RPC_NFT_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NFT_OPERATION::response& res, epee::json_rpc::error& er);
+       bool on_numista_asset_operation(const wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
+       bool on_transfer_split(const wallet_rpc::COMMAND_RPC_TRANSFER_SPLIT::request& req, wallet_rpc::COMMAND_RPC_TRANSFER_SPLIT::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
+       bool on_sign_transfer(const wallet_rpc::COMMAND_RPC_SIGN_TRANSFER::request& req, wallet_rpc::COMMAND_RPC_SIGN_TRANSFER::response& res, epee::json_rpc::error& er, const connection_context *ctx = NULL);
+diff --git a/src/cryptonote_core/tx_pool.cpp b/src/cryptonote_core/tx_pool.cpp
+index cfeef2d..6d47e2f 100644
+--- a/src/cryptonote_core/tx_pool.cpp
++++ b/src/cryptonote_core/tx_pool.cpp
+@@ -242,6 +242,14 @@ namespace cryptonote
+     // assume failure during verification steps until success is certain
+     tvc.m_verifivation_failed = true;
+ 
++    if (!kept_by_block && !m_blockchain.check_nft_tx(tx))
++    {
++      LOG_PRINT_L1("transaction " << id << " failed NFT layer consensus validation");
++      tvc.m_verifivation_failed = true;
++      tvc.m_no_drop_offense = true;
++      return false;
++    }
++
+     if (!kept_by_block && !m_blockchain.check_numista_asset_tx(tx))
+     {
+       LOG_PRINT_L1("transaction " << id << " failed Numista asset consensus validation");
+@@ -1589,7 +1597,7 @@ namespace cryptonote
+       return false;
+     }
+ 
+-    static_assert(MAX_HF_VERSION == HF_VERSION_NUMISTA_ASSETS, "Check below weights and limits for new hardfork versions");
++    static_assert(MAX_HF_VERSION == HF_V2_NFT_LAYER, "Check below weights and limits for new hardfork versions");
+     const relay_category category = include_sensitive ? relay_category::legacy : relay_category::broadcasted;
+     const size_t max_total_weight_pre_v5 = (130 * median_weight) / 100;
+     const size_t max_total_weight_v5 = 2 * median_weight;
+diff --git a/src/cryptonote_core/blockchain.cpp b/src/cryptonote_core/blockchain.cpp
+index 1cb451b..954f606 100644
+--- a/src/cryptonote_core/blockchain.cpp
++++ b/src/cryptonote_core/blockchain.cpp
+@@ -464,6 +464,11 @@ bool Blockchain::init(BlockchainDB* db, const network_type nettype, bool offline
+     m_tx_pool.on_blockchain_dec(top_block_height, top_block_hash);
+   }
+ 
++  if (!rebuild_nft_state())
++  {
++    MERROR("Failed to reconstruct NFT layer state from the canonical blockchain");
++    return false;
++  }
+   if (!rebuild_numista_asset_state())
+   {
+     MERROR("Failed to reconstruct Numista asset state from the canonical blockchain");
+@@ -612,6 +617,106 @@ bool Blockchain::get_numista_asset_username_key(const std::string& username, cry
+   return m_numista_assets.get_username_key(username, key);
+ }
+ 
++bool Blockchain::check_nft_tx(const transaction& tx) const
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++
++  size_t op_count = 0;
++  const bool parsed = count_nft_operations(tx.extra, op_count);
++  if (get_current_hard_fork_version() < HF_V2_NFT_LAYER)
++    return !op_count; // relay policy only; NFT tags are ignored by consensus before activation
++  if (!parsed)
++    return false;
++  if (!op_count)
++    return true;
++
++  nft_ledger candidate = m_nft_ledger;
++  std::string error;
++  if (!candidate.apply_tx_extra(tx.extra, &error))
++  {
++    MDEBUG("Rejecting invalid NFT transaction: " << error);
++    return false;
++  }
++  return true;
++}
++//------------------------------------------------------------------
++bool Blockchain::get_nft(const crypto::hash& mint_id, nft_record& record) const
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++  return m_nft_ledger.get_nft(mint_id, record);
++}
++//------------------------------------------------------------------
++bool Blockchain::get_nft_collection(const crypto::hash& collection_id, nft_collection_record& record) const
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++  return m_nft_ledger.get_collection(collection_id, record);
++}
++//------------------------------------------------------------------
++std::vector<crypto::hash> Blockchain::get_nfts_by_owner(const crypto::public_key& owner) const
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++  return m_nft_ledger.get_nfts_by_owner(owner);
++}
++//------------------------------------------------------------------
++bool Blockchain::get_l2_anchor_tip(l2_anchor_record& record) const
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++  return m_nft_ledger.get_l2_anchor_tip(record);
++}
++//------------------------------------------------------------------
++bool Blockchain::get_bridge_exit(const crypto::hash& exit_id, bridge_exit_record& record) const
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++  return m_nft_ledger.get_bridge_exit(exit_id, record);
++}
++//------------------------------------------------------------------
++bool Blockchain::rebuild_nft_state()
++{
++  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
++
++  nft_ledger rebuilt;
++  const uint64_t chain_height = m_db->height();
++  const uint64_t activation_height = m_hardfork->get_earliest_ideal_height_for_version(HF_V2_NFT_LAYER);
++  for (uint64_t height = activation_height; height < chain_height; ++height)
++  {
++    const block block = m_db->get_block_from_height(height);
++    size_t op_count = 0;
++    if (block.major_version < HF_V2_NFT_LAYER)
++      continue;
++    if (!count_nft_operations(block.miner_tx.extra, op_count) || op_count)
++    {
++      MERROR("Invalid NFT operation in miner transaction at height " << height);
++      return false;
++    }
++    for (const crypto::hash& tx_hash : block.tx_hashes)
++    {
++      transaction tx;
++      if (!m_db->get_tx(tx_hash, tx))
++      {
++        MERROR("Failed to load transaction " << tx_hash << " while rebuilding NFT state");
++        return false;
++      }
++      if (!count_nft_operations(tx.extra, op_count))
++      {
++        MERROR("Malformed NFT data in transaction " << tx_hash);
++        return false;
++      }
++      if (!op_count)
++        continue;
++      if (block.major_version < HF_V2_NFT_LAYER)
++        continue;
++      std::string error;
++      if (!rebuilt.apply_tx_extra(tx.extra, &error))
++      {
++        MERROR("Invalid NFT operation in transaction " << tx_hash << " at height " << height << ": " << error);
++        return false;
++      }
++    }
++  }
++  m_nft_ledger = std::move(rebuilt);
++  return true;
++}
++//------------------------------------------------------------------
+ bool Blockchain::rebuild_numista_asset_state()
+ {
+   CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+@@ -694,6 +799,8 @@ void Blockchain::pop_blocks(uint64_t nblocks, const bool keep_txs)
+       m_db->batch_abort();
+     if (!rebuild_numista_asset_state())
+       LOG_ERROR("Failed to restore Numista asset state after aborted block pop batch");
++    if (!rebuild_nft_state())
++      LOG_ERROR("Failed to restore NFT state after aborted block pop batch");
+     return;
+   }
+ 
+@@ -746,6 +853,14 @@ block Blockchain::pop_block_from_blockchain(bool keep_txs)
+   // make sure the hard fork object updates its current version
+   m_hardfork->on_block_popped(1);
+ 
++  if (popped_block.major_version >= HF_V2_NFT_LAYER)
++  for (auto tx_it = popped_txs.rbegin(); tx_it != popped_txs.rend(); ++tx_it)
++  {
++    std::string error;
++    if (!m_nft_ledger.revert_tx_extra(tx_it->extra, &error))
++      CHECK_AND_ASSERT_THROW_MES(false, "Failed to revert NFT state while popping block: " << error);
++  }
++
+   if (m_nettype == NUMISTA_TESTNET)
+     for (const transaction& tx : popped_txs)
+     {
+@@ -4060,6 +4175,17 @@ leave:
+     goto leave;
+   }
+ 
++  if (hf_version >= HF_V2_NFT_LAYER)
++  {
++    size_t miner_nft_ops = 0;
++    if (!count_nft_operations(bl.miner_tx.extra, miner_nft_ops) || miner_nft_ops)
++    {
++      MERROR_VER("Miner transaction contains an NFT operation");
++      bvc.m_verifivation_failed = true;
++      goto leave;
++    }
++  }
++
+   if (m_nettype == NUMISTA_TESTNET
+     && (!has_numista_asset_operation(bl.miner_tx.extra, miner_has_asset_operation)
+       || miner_has_asset_operation))
+@@ -4258,6 +4384,7 @@ leave:
+   txs_meta.reserve(bl.tx_hashes.size());
+   txpool_events.reserve(bl.tx_hashes.size());
+   numista_asset_ledger candidate_numista_assets = m_numista_assets;
++  nft_ledger candidate_nft_ledger = m_nft_ledger;
+   for (const crypto::hash& tx_id : bl.tx_hashes)
+   {
+     TIME_MEASURE_START(aa);
+@@ -4364,6 +4491,29 @@ leave:
+     t_dblspnd += dd;
+     TIME_MEASURE_START(cc);
+ 
++    if (hf_version >= HF_V2_NFT_LAYER)
++    {
++      size_t nft_op_count = 0;
++      if (!count_nft_operations(tx.extra, nft_op_count))
++      {
++        MERROR_VER("Transaction has malformed NFT data");
++        bvc.m_verifivation_failed = true;
++        add_block_as_invalid(bl, id);
++        return_txs_to_pool();
++        return false;
++      }
++      std::string nft_error;
++      if (nft_op_count && !candidate_nft_ledger.apply_tx_extra(tx.extra, &nft_error))
++      {
++        // Rejects duplicate mints, unauthorized collection mints and double-spent NFT ids.
++        MERROR_VER("Invalid NFT operation in transaction " << tx_id << ": " << nft_error);
++        bvc.m_verifivation_failed = true;
++        add_block_as_invalid(bl, id);
++        return_txs_to_pool();
++        return false;
++      }
++    }
++
+     if (m_nettype == NUMISTA_TESTNET)
+     {
+       bool has_asset_operation = false;
+@@ -4475,6 +4625,7 @@ leave:
+       cryptonote::blobdata bd = cryptonote::block_to_blob(bl);
+       new_height = m_db->add_block(std::make_pair(bl, std::move(bd)), block_weight, long_term_block_weight, cumulative_difficulty, already_generated_coins, txs, transparent_amount_commitments);
+       m_numista_assets = std::move(candidate_numista_assets);
++      m_nft_ledger = std::move(candidate_nft_ledger);
+       
+       // Regenerate player stamina on new block
+       m_stamina_system.regenerate_stamina(new_height - 1);
+diff --git a/src/cryptonote_core/blockchain.h b/src/cryptonote_core/blockchain.h
+index 7fd7ae4..503c7ab 100644
+--- a/src/cryptonote_core/blockchain.h
++++ b/src/cryptonote_core/blockchain.h
+@@ -53,6 +53,7 @@
+ #include "rolling_median.h"
+ #include "cryptonote_basic/cryptonote_basic.h"
+ #include "cryptonote_basic/numista_assets.h"
++#include "cryptonote_basic/nft_ledger.h"
+ #include "common/powerof.h"
+ #include "common/util.h"
+ #include "cryptonote_protocol/cryptonote_protocol_defs.h"
+@@ -688,6 +689,13 @@ namespace cryptonote
+       bool kept_by_block = false) const;
+ 
+     bool check_numista_asset_tx(const transaction& tx) const;
++    /** Hardfork v2: validates NFT tx_extra operations against the current NFT ledger and activation height. */
++    bool check_nft_tx(const transaction& tx) const;
++    bool get_nft(const crypto::hash& mint_id, nft_record& record) const;
++    bool get_nft_collection(const crypto::hash& collection_id, nft_collection_record& record) const;
++    std::vector<crypto::hash> get_nfts_by_owner(const crypto::public_key& owner) const;
++    bool get_l2_anchor_tip(l2_anchor_record& record) const;
++    bool get_bridge_exit(const crypto::hash& exit_id, bridge_exit_record& record) const;
+     bool get_numista_asset(const crypto::hash& asset_id, numista_asset_record& record) const;
+     bool get_numista_asset_balance(const crypto::hash& asset_id, const std::string& username, uint64_t& balance) const;
+     bool get_numista_asset_username_key(const std::string& username, crypto::public_key& key) const;
+@@ -1225,6 +1233,7 @@ namespace cryptonote
+ 
+     tx_memory_pool& m_tx_pool;
+     numista_asset_ledger m_numista_assets;
++    nft_ledger m_nft_ledger;
+     crypto::public_key m_numista_asset_issuer_key = crypto::public_key{};
+ 
+     mutable epee::critical_section m_blockchain_lock; // TODO: add here reader/writer lock
+@@ -1409,6 +1418,7 @@ namespace cryptonote
+       uint64_t* pmax_used_block_height = NULL) const;
+ 
+     bool rebuild_numista_asset_state();
++    bool rebuild_nft_state();
+ 
+     /**
+      * @brief performs a blockchain reorganization according to the longest chain rule
+diff --git a/src/cryptonote_config.h b/src/cryptonote_config.h
+index 947ea10..0c69fbe 100644
+--- a/src/cryptonote_config.h
++++ b/src/cryptonote_config.h
+@@ -202,7 +202,23 @@ static_assert(CURRENCY_PROTOCOL_MAX_OBJECT_REQUEST_COUNT >= BLOCKS_SYNCHRONIZING
+ #define HF_VERSION_VIEW_TAGS                    15
+ #define HF_VERSION_2021_SCALING                 15
+ #define HF_VERSION_NUMISTA_ASSETS                17
+-#define MAX_HF_VERSION                          17 // max version supported by code, not necessarily activated/enabled
++// Hardfork v2 (experimental, branch exp/l2-gpu-nft-hardfork): consensus-validated NFT layer.
++// Never scheduled in numista_testnet_hard_forks (the production profile); only testnet/stagenet
++// carry an activation entry, overridable at build time with -DHF_V2_NFT_LAYER_TESTNET_HEIGHT=<n>.
++#define HF_V2_NFT_LAYER                         18
++#ifndef HF_V2_NFT_LAYER_TESTNET_HEIGHT
++#define HF_V2_NFT_LAYER_TESTNET_HEIGHT          2000000
++#endif
++#ifndef HF_V2_NFT_LAYER_STAGENET_HEIGHT
++#define HF_V2_NFT_LAYER_STAGENET_HEIGHT         1500000
++#endif
++#define MAX_HF_VERSION                          18 // max version supported by code, not necessarily activated/enabled
++
++#define NFT_MAX_ROYALTY_BPS                     10000
++#define NFT_MAX_NAME_SIZE                       64
++#define NFT_MAX_METADATA_URI_SIZE               256
++#define NFT_MAX_ATTRIBUTES_SIZE                 1024
++#define NFT_MAX_OPS_PER_TX                      16
+ 
+ namespace config
+ {
+@@ -304,6 +320,13 @@ namespace config
+     uint32_t const GENESIS_NONCE = 10001;
+   }
+ 
++  // Experimental NFT-fork testnet (run monerod --testnet --p2p-bind-port 58080 --rpc-bind-port 58081)
++  namespace nft_fork_experiment
++  {
++    uint16_t const P2P_PORT = 58080;
++    uint16_t const RPC_PORT = 58081;
++  }
++
+   namespace stagenet
+   {
+     uint64_t const CRYPTONOTE_PUBLIC_ADDRESS_BASE58_PREFIX = 24;
+diff --git a/src/hardforks/hardforks.cpp b/src/hardforks/hardforks.cpp
+index 8dc8c8e..a98b7d6 100644
+--- a/src/hardforks/hardforks.cpp
++++ b/src/hardforks/hardforks.cpp
+@@ -27,6 +27,7 @@
+ // THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+ #include "hardforks.h"
++#include "cryptonote_config.h"
+ 
+ #undef MONERO_DEFAULT_LOG_CATEGORY
+ #define MONERO_DEFAULT_LOG_CATEGORY "blockchain.hardforks"
+@@ -100,6 +101,8 @@ const hardfork_t testnet_hard_forks[] = {
+   { 14, 1544659, 0, 1599069377 },
+   { 15, 1982800, 0, 1652727000 },
+   { 16, 1983520, 0, 1652813400 },
++  { 17, HF_V2_NFT_LAYER_TESTNET_HEIGHT - 720, 0, 1795085411 },
++  { 18, HF_V2_NFT_LAYER_TESTNET_HEIGHT, 0, 1795085412 },
+ };
+ const size_t num_testnet_hard_forks = sizeof(testnet_hard_forks) / sizeof(testnet_hard_forks[0]);
+ const uint64_t testnet_hard_fork_version_1_till = 624633;
+@@ -124,6 +127,8 @@ const hardfork_t stagenet_hard_forks[] = {
+   { 14, 676125, 0, 1598180818 },
+   { 15, 1151000, 0, 1656629117 },
+   { 16, 1151720, 0, 1656629118 },
++  { 17, HF_V2_NFT_LAYER_STAGENET_HEIGHT - 720, 0, 1795085411 },
++  { 18, HF_V2_NFT_LAYER_STAGENET_HEIGHT, 0, 1795085412 },
+ };
+ const size_t num_stagenet_hard_forks = sizeof(stagenet_hard_forks) / sizeof(stagenet_hard_forks[0]);
+ 
+diff --git a/src/cryptonote_basic/cryptonote_format_utils.cpp b/src/cryptonote_basic/cryptonote_format_utils.cpp
+index 4453f04..52727f7 100644
+--- a/src/cryptonote_basic/cryptonote_format_utils.cpp
++++ b/src/cryptonote_basic/cryptonote_format_utils.cpp
+@@ -789,6 +789,12 @@ namespace cryptonote
+     if (!pick<tx_extra_nonce>(nar, tx_extra_fields, TX_EXTRA_NONCE)) return false;
+     if (!pick<tx_extra_merge_mining_tag>(nar, tx_extra_fields, TX_EXTRA_MERGE_MINING_TAG)) return false;
+     if (!pick<tx_extra_numista_asset>(nar, tx_extra_fields, TX_EXTRA_TAG_NUMISTA_ASSET)) return false;
++    if (!pick<tx_extra_nft_collection>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_COLLECTION)) return false;
++    if (!pick<tx_extra_nft_mint>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_MINT)) return false;
++    if (!pick<tx_extra_nft_transfer>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_TRANSFER)) return false;
++    if (!pick<tx_extra_nft_burn>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_BURN)) return false;
++    if (!pick<tx_extra_l2_state_root>(nar, tx_extra_fields, TX_EXTRA_TAG_L2_STATE_ROOT)) return false;
++    if (!pick<tx_extra_bridge_exit>(nar, tx_extra_fields, TX_EXTRA_TAG_BRIDGE_EXIT)) return false;
+     if (!pick<tx_extra_mysterious_minergate>(nar, tx_extra_fields, TX_EXTRA_MYSTERIOUS_MINERGATE_TAG)) return false;
+     if (!pick<tx_extra_padding>(nar, tx_extra_fields, TX_EXTRA_TAG_PADDING)) return false;
+ 
+diff --git a/src/cryptonote_basic/CMakeLists.txt b/src/cryptonote_basic/CMakeLists.txt
+index 57f2b33..dca84c2 100644
+--- a/src/cryptonote_basic/CMakeLists.txt
++++ b/src/cryptonote_basic/CMakeLists.txt
+@@ -50,6 +50,7 @@ set(cryptonote_basic_sources
+   cryptonote_basic_impl.cpp
+   cryptonote_format_utils.cpp
+   numista_assets.cpp
++  nft_ledger.cpp
+   difficulty.cpp
+   hardfork.cpp
+   merge_mining.cpp
+diff --git a/src/cryptonote_basic/tx_extra.h b/src/cryptonote_basic/tx_extra.h
+index e9e0f3e..296c1c3 100644
+--- a/src/cryptonote_basic/tx_extra.h
++++ b/src/cryptonote_basic/tx_extra.h
+@@ -49,6 +49,14 @@
+ #define TX_EXTRA_MERGE_MINING_TAG           0x03
+ #define TX_EXTRA_TAG_ADDITIONAL_PUBKEYS     0x04
+ #define TX_EXTRA_TAG_NUMISTA_ASSET          0x05
++// Hardfork v2 (HF_V2_NFT_LAYER) consensus-validated NFT tags
++#define TX_EXTRA_TAG_NFT_COLLECTION         0x06
++#define TX_EXTRA_TAG_NFT_MINT               0x07
++#define TX_EXTRA_TAG_NFT_TRANSFER           0x08
++#define TX_EXTRA_TAG_NFT_BURN               0x09
++// Hardfork v2 L2 anchoring / privacy-bridge tags
++#define TX_EXTRA_TAG_L2_STATE_ROOT          0x0A
++#define TX_EXTRA_TAG_BRIDGE_EXIT            0x0B
+ #define TX_EXTRA_MYSTERIOUS_MINERGATE_TAG   0xDE
+ 
+ #define TX_EXTRA_NONCE_PAYMENT_ID           0x00
+@@ -227,11 +235,152 @@ namespace cryptonote
+     END_SERIALIZE()
+   };
+ 
++  // ---- Hardfork v2 NFT layer ------------------------------------------------
++  // Transparent (non-RingCT) account model: owners are bare ed25519-curve public keys and every
++  // operation is signed by the acting key (creator / mint authority / current owner).
++  struct tx_extra_nft_collection
++  {
++    uint8_t version = 1;
++    crypto::hash collection_id = crypto::null_hash; // = H("NumistaNFTCollectionV1" || creator || creator_nonce)
++    crypto::public_key creator_pubkey = crypto::null_pkey;
++    crypto::public_key mint_authority = crypto::null_pkey;
++    uint64_t creator_nonce = 0;
++    uint16_t royalty_bps = 0;
++    uint64_t max_supply = 0; // 0 = unlimited
++    uint8_t mutable_metadata = 0;
++    std::string name;
++    crypto::signature signature = {}; // by creator_pubkey
++
++    BEGIN_SERIALIZE()
++      FIELD(version)
++      FIELD(collection_id)
++      FIELD(creator_pubkey)
++      FIELD(mint_authority)
++      VARINT_FIELD(creator_nonce)
++      VARINT_FIELD(royalty_bps)
++      VARINT_FIELD(max_supply)
++      FIELD(mutable_metadata)
++      FIELD(name)
++      FIELD(signature)
++    END_SERIALIZE()
++  };
++
++  struct tx_extra_nft_mint
++  {
++    uint8_t version = 1;
++    crypto::hash collection_id = crypto::null_hash;
++    uint64_t serial = 0;
++    uint64_t creator_nonce = 0;
++    crypto::hash mint_id = crypto::null_hash; // = SHA-256(collection_id || serial_le64 || creator_nonce_le64)
++    crypto::public_key owner_pubkey = crypto::null_pkey;
++    std::string metadata_uri;
++    std::string attributes; // JSON: numista catalog id, metal, weight, year, grade...
++    crypto::signature signature = {}; // by the collection's mint_authority
++
++    BEGIN_SERIALIZE()
++      FIELD(version)
++      FIELD(collection_id)
++      VARINT_FIELD(serial)
++      VARINT_FIELD(creator_nonce)
++      FIELD(mint_id)
++      FIELD(owner_pubkey)
++      FIELD(metadata_uri)
++      FIELD(attributes)
++      FIELD(signature)
++    END_SERIALIZE()
++  };
++
++  struct tx_extra_nft_transfer
++  {
++    uint8_t version = 1;
++    crypto::hash mint_id = crypto::null_hash;
++    crypto::public_key from_pubkey = crypto::null_pkey; // must be the current owner
++    crypto::public_key to_pubkey = crypto::null_pkey;
++    uint64_t sale_price = 0; // atomic units; royalty = sale_price * royalty_bps / 10000, accrued to the creator
++    uint64_t sequence = 0;   // must equal the NFT's transfer count (replay / double-spend protection)
++    crypto::signature signature = {}; // by from_pubkey
++
++    BEGIN_SERIALIZE()
++      FIELD(version)
++      FIELD(mint_id)
++      FIELD(from_pubkey)
++      FIELD(to_pubkey)
++      VARINT_FIELD(sale_price)
++      VARINT_FIELD(sequence)
++      FIELD(signature)
++    END_SERIALIZE()
++  };
++
++  struct tx_extra_nft_burn
++  {
++    uint8_t version = 1;
++    crypto::hash mint_id = crypto::null_hash;
++    crypto::public_key owner_pubkey = crypto::null_pkey;
++    uint64_t sequence = 0;
++    crypto::signature signature = {}; // by owner_pubkey
++
++    BEGIN_SERIALIZE()
++      FIELD(version)
++      FIELD(mint_id)
++      FIELD(owner_pubkey)
++      VARINT_FIELD(sequence)
++      FIELD(signature)
++    END_SERIALIZE()
++  };
++
++  // L2 checkpoint commitment. Anchors form a hash chain (prev_root) signed by one authority key that is
++  // registered by the first anchor ever accepted (trust-on-first-use, then fixed).
++  struct tx_extra_l2_state_root
++  {
++    uint8_t version = 1;
++    uint64_t l2_epoch = 0;
++    uint64_t l2_slot = 0;
++    crypto::hash state_root = crypto::null_hash;
++    crypto::hash prev_root = crypto::null_hash;
++    crypto::hash checkpoint_hash = crypto::null_hash; // GPU PoW checkpoint that sealed the epoch
++    crypto::public_key authority = crypto::null_pkey;
++    crypto::signature signature = {};
++
++    BEGIN_SERIALIZE()
++      FIELD(version)
++      VARINT_FIELD(l2_epoch)
++      VARINT_FIELD(l2_slot)
++      FIELD(state_root)
++      FIELD(prev_root)
++      FIELD(checkpoint_hash)
++      FIELD(authority)
++      FIELD(signature)
++    END_SERIALIZE()
++  };
++
++  // Marks an L2->L1 withdrawal as settled. Carried by the same (RingCT) tx that pays the user, so an
++  // exit_id can be paid out at most once.
++  struct tx_extra_bridge_exit
++  {
++    uint8_t version = 1;
++    crypto::hash exit_id = crypto::null_hash;
++    uint64_t l2_epoch = 0;   // anchored epoch that contains the L2 burn
++    uint64_t amount = 0;
++    crypto::hash dest_hash = crypto::null_hash; // cn_fast_hash of the L1 destination address string
++    crypto::public_key authority = crypto::null_pkey;
++    crypto::signature signature = {};
++
++    BEGIN_SERIALIZE()
++      FIELD(version)
++      FIELD(exit_id)
++      VARINT_FIELD(l2_epoch)
++      VARINT_FIELD(amount)
++      FIELD(dest_hash)
++      FIELD(authority)
++      FIELD(signature)
++    END_SERIALIZE()
++  };
++
+   // tx_extra_field format, except tx_extra_padding and tx_extra_pub_key:
+   //   varint tag;
+   //   varint size;
+   //   varint data[];
+-  typedef boost::variant<tx_extra_padding, tx_extra_pub_key, tx_extra_nonce, tx_extra_merge_mining_tag, tx_extra_additional_pub_keys, tx_extra_numista_asset, tx_extra_mysterious_minergate> tx_extra_field;
++  typedef boost::variant<tx_extra_padding, tx_extra_pub_key, tx_extra_nonce, tx_extra_merge_mining_tag, tx_extra_additional_pub_keys, tx_extra_numista_asset, tx_extra_nft_collection, tx_extra_nft_mint, tx_extra_nft_transfer, tx_extra_nft_burn, tx_extra_l2_state_root, tx_extra_bridge_exit, tx_extra_mysterious_minergate> tx_extra_field;
+ }
+ 
+ VARIANT_TAG(binary_archive, cryptonote::tx_extra_padding, TX_EXTRA_TAG_PADDING);
+@@ -240,4 +389,10 @@ VARIANT_TAG(binary_archive, cryptonote::tx_extra_nonce, TX_EXTRA_NONCE);
+ VARIANT_TAG(binary_archive, cryptonote::tx_extra_merge_mining_tag, TX_EXTRA_MERGE_MINING_TAG);
+ VARIANT_TAG(binary_archive, cryptonote::tx_extra_additional_pub_keys, TX_EXTRA_TAG_ADDITIONAL_PUBKEYS);
+ VARIANT_TAG(binary_archive, cryptonote::tx_extra_numista_asset, TX_EXTRA_TAG_NUMISTA_ASSET);
++VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_collection, TX_EXTRA_TAG_NFT_COLLECTION);
++VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_mint, TX_EXTRA_TAG_NFT_MINT);
++VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_transfer, TX_EXTRA_TAG_NFT_TRANSFER);
++VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_burn, TX_EXTRA_TAG_NFT_BURN);
++VARIANT_TAG(binary_archive, cryptonote::tx_extra_l2_state_root, TX_EXTRA_TAG_L2_STATE_ROOT);
++VARIANT_TAG(binary_archive, cryptonote::tx_extra_bridge_exit, TX_EXTRA_TAG_BRIDGE_EXIT);
+ VARIANT_TAG(binary_archive, cryptonote::tx_extra_mysterious_minergate, TX_EXTRA_MYSTERIOUS_MINERGATE_TAG);
+diff --git a/src/cryptonote_basic/nft_ledger.h b/src/cryptonote_basic/nft_ledger.h
+new file mode 100644
+index 000000000..f5f4e09d6
+--- /dev/null
++++ b/src/cryptonote_basic/nft_ledger.h
+@@ -0,0 +1,119 @@
++// Copyright (c) 2026, The Numista Coins Project
++// Portions Copyright (c) 2014-2026, The Monero Project
++// See LICENSE for licensing and attribution details.
++
++// Hardfork v2 (HF_V2_NFT_LAYER) transparent NFT ledger.
++// Consensus state is derived exclusively from tx_extra NFT tags and is rebuilt from the chain on start-up.
++
++#pragma once
++
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++#include "cryptonote_basic/tx_extra.h"
++
++namespace cryptonote
++{
++  struct nft_collection_record
++  {
++    crypto::public_key creator_pubkey;
++    crypto::public_key mint_authority;
++    uint16_t royalty_bps;
++    uint64_t max_supply;     // 0 = unlimited
++    uint64_t minted;         // serials issued so far (burned NFTs still count, serials are never reused)
++    uint64_t burned;
++    bool mutable_metadata;
++    std::string name;
++    uint64_t royalties_accrued; // atomic units owed to creator_pubkey from on-chain declared sales
++  };
++
++  struct nft_record
++  {
++    crypto::hash collection_id;
++    uint64_t serial;
++    uint64_t creator_nonce;
++    crypto::public_key owner_pubkey;
++    std::string metadata_uri;
++    std::string attributes;
++    uint64_t sequence;       // number of transfers so far
++    bool burned;             // tombstone: the mint_id can never be minted or spent again
++  };
++
++  struct l2_anchor_record
++  {
++    uint64_t l2_epoch;
++    uint64_t l2_slot;
++    crypto::hash state_root;
++    crypto::hash prev_root;
++    crypto::hash checkpoint_hash;
++  };
++
++  struct bridge_exit_record
++  {
++    uint64_t l2_epoch;
++    uint64_t amount;
++    crypto::hash dest_hash;
++  };
++
++  // mint_id = SHA-256(collection_id || serial_le64 || creator_nonce_le64)
++  crypto::hash get_nft_mint_id(const crypto::hash& collection_id, uint64_t serial, uint64_t creator_nonce);
++  crypto::hash get_nft_collection_id(const crypto::public_key& creator, uint64_t creator_nonce);
++  uint64_t get_nft_royalty(uint64_t sale_price, uint16_t royalty_bps);
++
++  bool sign_nft_collection(tx_extra_nft_collection& op, const crypto::public_key& pub, const crypto::secret_key& sec);
++  bool sign_nft_mint(tx_extra_nft_mint& op, const crypto::public_key& pub, const crypto::secret_key& sec);
++  bool sign_nft_transfer(tx_extra_nft_transfer& op, const crypto::public_key& pub, const crypto::secret_key& sec);
++  bool sign_nft_burn(tx_extra_nft_burn& op, const crypto::public_key& pub, const crypto::secret_key& sec);
++
++  bool add_nft_collection_operation(std::vector<uint8_t>& tx_extra, const tx_extra_nft_collection& op);
++  bool add_nft_mint_operation(std::vector<uint8_t>& tx_extra, const tx_extra_nft_mint& op);
++  bool add_nft_transfer_operation(std::vector<uint8_t>& tx_extra, const tx_extra_nft_transfer& op);
++  bool add_nft_burn_operation(std::vector<uint8_t>& tx_extra, const tx_extra_nft_burn& op);
++  bool sign_l2_state_root(tx_extra_l2_state_root& op, const crypto::public_key& pub, const crypto::secret_key& sec);
++  bool sign_bridge_exit(tx_extra_bridge_exit& op, const crypto::public_key& pub, const crypto::secret_key& sec);
++  bool add_l2_state_root_operation(std::vector<uint8_t>& tx_extra, const tx_extra_l2_state_root& op);
++  bool add_bridge_exit_operation(std::vector<uint8_t>& tx_extra, const tx_extra_bridge_exit& op);
++
++  // Returns false if the extra is malformed or carries more than NFT_MAX_OPS_PER_TX operations.
++  bool count_nft_operations(const std::vector<uint8_t>& tx_extra, size_t& count);
++
++  class nft_ledger
++  {
++  public:
++    bool apply_tx_extra(const std::vector<uint8_t>& tx_extra, std::string* error = nullptr);
++    bool revert_tx_extra(const std::vector<uint8_t>& tx_extra, std::string* error = nullptr);
++
++    bool get_collection(const crypto::hash& collection_id, nft_collection_record& record) const;
++    bool get_nft(const crypto::hash& mint_id, nft_record& record) const;
++    std::vector<crypto::hash> get_nfts_by_owner(const crypto::public_key& owner) const;
++    bool get_l2_anchor_tip(l2_anchor_record& record) const;
++    bool get_bridge_exit(const crypto::hash& exit_id, bridge_exit_record& record) const;
++    size_t anchor_count() const { return m_anchors.size(); }
++    size_t collection_count() const { return m_collections.size(); }
++    size_t nft_count() const { return m_nfts.size(); }
++
++  private:
++    bool apply(const tx_extra_nft_collection& op, std::string* error);
++    bool apply(const tx_extra_nft_mint& op, std::string* error);
++    bool apply(const tx_extra_nft_transfer& op, std::string* error);
++    bool apply(const tx_extra_nft_burn& op, std::string* error);
++    bool apply(const tx_extra_l2_state_root& op, std::string* error);
++    bool apply(const tx_extra_bridge_exit& op, std::string* error);
++    bool revert(const tx_extra_nft_collection& op, std::string* error);
++    bool revert(const tx_extra_nft_mint& op, std::string* error);
++    bool revert(const tx_extra_nft_transfer& op, std::string* error);
++    bool revert(const tx_extra_nft_burn& op, std::string* error);
++    bool revert(const tx_extra_l2_state_root& op, std::string* error);
++    bool revert(const tx_extra_bridge_exit& op, std::string* error);
++    static bool fail(std::string* error, const char* message);
++
++    std::map<crypto::hash, nft_collection_record> m_collections;
++    std::map<crypto::hash, nft_record> m_nfts;
++    std::map<crypto::public_key, std::set<crypto::hash>> m_owner_index;
++    std::vector<l2_anchor_record> m_anchors;
++    std::map<crypto::hash, bridge_exit_record> m_exits;
++    crypto::public_key m_anchor_authority = crypto::null_pkey;
++  };
++}
+diff --git a/src/cryptonote_basic/nft_ledger.cpp b/src/cryptonote_basic/nft_ledger.cpp
+new file mode 100644
+index 000000000..76868373f
+--- /dev/null
++++ b/src/cryptonote_basic/nft_ledger.cpp
+@@ -0,0 +1,539 @@
++// Copyright (c) 2026, The Numista Coins Project
++// Portions Copyright (c) 2014-2026, The Monero Project
++// See LICENSE for licensing and attribution details.
++
++#include "nft_ledger.h"
++
++#include <algorithm>
++#include <cstring>
++#include <sstream>
++
++#include "serialization/binary_archive.h"
++#include "serialization/string.h"
++#include "crypto/crypto.h"
++#include "cryptonote_basic/cryptonote_format_utils.h"
++
++namespace cryptonote
++{
++  namespace
++  {
++    constexpr char DOMAIN_COLLECTION[] = "NumistaNFTCollectionV1";
++    constexpr char DOMAIN_MINT[] = "NumistaNFTMintV1";
++    constexpr char DOMAIN_TRANSFER[] = "NumistaNFTTransferV1";
++    constexpr char DOMAIN_BURN[] = "NumistaNFTBurnV1";
++    constexpr char DOMAIN_L2_ROOT[] = "NumistaL2StateRootV1";
++    constexpr char DOMAIN_EXIT[] = "NumistaBridgeExitV1";
++
++    // Minimal self-contained SHA-256 (FIPS 180-4) so mint ids match the L2 node's crypto.createHash('sha256').
++    struct sha256_ctx
++    {
++      uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
++      uint8_t buf[64];
++      size_t buf_len = 0;
++      uint64_t total = 0;
++
++      static uint32_t rotr(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
++
++      void block(const uint8_t* p)
++      {
++        static const uint32_t k[64] = {
++          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
++          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
++          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
++          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
++          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
++          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
++          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
++          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
++        uint32_t w[64];
++        for (int i = 0; i < 16; ++i)
++          w[i] = (uint32_t(p[4*i]) << 24) | (uint32_t(p[4*i+1]) << 16) | (uint32_t(p[4*i+2]) << 8) | p[4*i+3];
++        for (int i = 16; i < 64; ++i)
++        {
++          const uint32_t s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >> 3);
++          const uint32_t s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >> 10);
++          w[i] = w[i-16] + s0 + w[i-7] + s1;
++        }
++        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
++        for (int i = 0; i < 64; ++i)
++        {
++          const uint32_t t1 = hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
++          const uint32_t t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
++          hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
++        }
++        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
++      }
++
++      void update(const uint8_t* data, size_t len)
++      {
++        total += len;
++        while (len--)
++        {
++          buf[buf_len++] = *data++;
++          if (buf_len == 64) { block(buf); buf_len = 0; }
++        }
++      }
++
++      void finish(uint8_t out[32])
++      {
++        const uint64_t bits = total * 8;
++        const uint8_t pad = 0x80;
++        update(&pad, 1);
++        const uint8_t zero = 0;
++        while (buf_len != 56)
++          update(&zero, 1);
++        uint8_t len_be[8];
++        for (int i = 0; i < 8; ++i)
++          len_be[i] = uint8_t(bits >> (56 - 8 * i));
++        update(len_be, 8);
++        for (int i = 0; i < 8; ++i)
++        {
++          out[4*i] = uint8_t(h[i] >> 24); out[4*i+1] = uint8_t(h[i] >> 16);
++          out[4*i+2] = uint8_t(h[i] >> 8); out[4*i+3] = uint8_t(h[i]);
++        }
++      }
++    };
++
++    void put_le64(uint8_t* out, uint64_t v)
++    {
++      for (int i = 0; i < 8; ++i)
++        out[i] = uint8_t(v >> (8 * i));
++    }
++
++    template<typename T>
++    bool signing_hash(const char* domain, const T& op, crypto::hash& hash)
++    {
++      std::ostringstream stream;
++      binary_archive<true> archive(stream);
++      std::string domain_str(domain);
++      T copy = op;
++      copy.signature = {};
++      if (!::do_serialize(archive, domain_str) || !::do_serialize(archive, copy))
++        return false;
++      const std::string data = stream.str();
++      hash = crypto::cn_fast_hash(data.data(), data.size());
++      return true;
++    }
++
++    template<typename T>
++    bool sign_op(const char* domain, T& op, const crypto::public_key& pub, const crypto::secret_key& sec)
++    {
++      crypto::hash hash;
++      if (!crypto::check_key(pub) || !signing_hash(domain, op, hash))
++        return false;
++      crypto::generate_signature(hash, pub, sec, op.signature);
++      return true;
++    }
++
++    template<typename T>
++    bool verify_op(const char* domain, const T& op, const crypto::public_key& signer)
++    {
++      crypto::hash hash;
++      return crypto::check_key(signer) && signing_hash(domain, op, hash)
++        && crypto::check_signature(hash, signer, op.signature);
++    }
++
++    template<typename T>
++    bool add_op(std::vector<uint8_t>& tx_extra, uint8_t tag, const T& op)
++    {
++      std::ostringstream stream;
++      binary_archive<true> archive(stream);
++      T copy = op;
++      if (!::do_serialize(archive, tag) || !::do_serialize(archive, copy))
++        return false;
++      const std::string data = stream.str();
++      tx_extra.insert(tx_extra.end(), data.begin(), data.end());
++      return true;
++    }
++
++    bool printable(const std::string& s, size_t max_size, bool allow_empty)
++    {
++      if ((s.empty() && !allow_empty) || s.size() > max_size)
++        return false;
++      return std::all_of(s.begin(), s.end(), [](unsigned char c) { return c >= 0x20 && c != 0x7f; });
++    }
++  }
++
++  crypto::hash get_nft_mint_id(const crypto::hash& collection_id, uint64_t serial, uint64_t creator_nonce)
++  {
++    uint8_t data[48];
++    std::memcpy(data, collection_id.data, 32);
++    put_le64(data + 32, serial);
++    put_le64(data + 40, creator_nonce);
++    sha256_ctx ctx;
++    ctx.update(data, sizeof(data));
++    crypto::hash out;
++    ctx.finish(reinterpret_cast<uint8_t*>(out.data));
++    return out;
++  }
++
++  crypto::hash get_nft_collection_id(const crypto::public_key& creator, uint64_t creator_nonce)
++  {
++    uint8_t data[sizeof(DOMAIN_COLLECTION) - 1 + 32 + 8];
++    std::memcpy(data, DOMAIN_COLLECTION, sizeof(DOMAIN_COLLECTION) - 1);
++    std::memcpy(data + sizeof(DOMAIN_COLLECTION) - 1, creator.data, 32);
++    put_le64(data + sizeof(DOMAIN_COLLECTION) - 1 + 32, creator_nonce);
++    sha256_ctx ctx;
++    ctx.update(data, sizeof(data));
++    crypto::hash out;
++    ctx.finish(reinterpret_cast<uint8_t*>(out.data));
++    return out;
++  }
++
++  uint64_t get_nft_royalty(uint64_t sale_price, uint16_t royalty_bps)
++  {
++    return static_cast<uint64_t>((static_cast<unsigned __int128>(sale_price) * royalty_bps) / 10000);
++  }
++
++  bool sign_nft_collection(tx_extra_nft_collection& op, const crypto::public_key& pub, const crypto::secret_key& sec) { return sign_op(DOMAIN_COLLECTION, op, pub, sec); }
++  bool sign_nft_mint(tx_extra_nft_mint& op, const crypto::public_key& pub, const crypto::secret_key& sec) { return sign_op(DOMAIN_MINT, op, pub, sec); }
++  bool sign_nft_transfer(tx_extra_nft_transfer& op, const crypto::public_key& pub, const crypto::secret_key& sec) { return sign_op(DOMAIN_TRANSFER, op, pub, sec); }
++  bool sign_nft_burn(tx_extra_nft_burn& op, const crypto::public_key& pub, const crypto::secret_key& sec) { return sign_op(DOMAIN_BURN, op, pub, sec); }
++
++  bool add_nft_collection_operation(std::vector<uint8_t>& e, const tx_extra_nft_collection& op) { return add_op(e, TX_EXTRA_TAG_NFT_COLLECTION, op); }
++  bool add_nft_mint_operation(std::vector<uint8_t>& e, const tx_extra_nft_mint& op) { return add_op(e, TX_EXTRA_TAG_NFT_MINT, op); }
++  bool add_nft_transfer_operation(std::vector<uint8_t>& e, const tx_extra_nft_transfer& op) { return add_op(e, TX_EXTRA_TAG_NFT_TRANSFER, op); }
++  bool add_nft_burn_operation(std::vector<uint8_t>& e, const tx_extra_nft_burn& op) { return add_op(e, TX_EXTRA_TAG_NFT_BURN, op); }
++
++  bool sign_l2_state_root(tx_extra_l2_state_root& op, const crypto::public_key& pub, const crypto::secret_key& sec) { return sign_op(DOMAIN_L2_ROOT, op, pub, sec); }
++  bool sign_bridge_exit(tx_extra_bridge_exit& op, const crypto::public_key& pub, const crypto::secret_key& sec) { return sign_op(DOMAIN_EXIT, op, pub, sec); }
++  bool add_l2_state_root_operation(std::vector<uint8_t>& e, const tx_extra_l2_state_root& op) { return add_op(e, TX_EXTRA_TAG_L2_STATE_ROOT, op); }
++  bool add_bridge_exit_operation(std::vector<uint8_t>& e, const tx_extra_bridge_exit& op) { return add_op(e, TX_EXTRA_TAG_BRIDGE_EXIT, op); }
++
++  bool count_nft_operations(const std::vector<uint8_t>& tx_extra, size_t& count)
++  {
++    std::vector<tx_extra_field> fields;
++    if (!parse_tx_extra(tx_extra, fields))
++      return false;
++    count = 0;
++    for (const tx_extra_field& f : fields)
++    {
++      const std::type_info& t = f.type();
++      if (t == typeid(tx_extra_nft_collection) || t == typeid(tx_extra_nft_mint)
++        || t == typeid(tx_extra_nft_transfer) || t == typeid(tx_extra_nft_burn)
++        || t == typeid(tx_extra_l2_state_root) || t == typeid(tx_extra_bridge_exit))
++        ++count;
++    }
++    return count <= NFT_MAX_OPS_PER_TX;
++  }
++
++  bool nft_ledger::fail(std::string* error, const char* message)
++  {
++    if (error)
++      *error = message;
++    return false;
++  }
++
++  bool nft_ledger::apply(const tx_extra_nft_collection& op, std::string* error)
++  {
++    if (op.version != 1)
++      return fail(error, "Unsupported NFT collection version");
++    if (!printable(op.name, NFT_MAX_NAME_SIZE, false))
++      return fail(error, "Invalid collection name");
++    if (op.royalty_bps > NFT_MAX_ROYALTY_BPS)
++      return fail(error, "royalty_bps exceeds 10000");
++    if (op.mutable_metadata > 1)
++      return fail(error, "Invalid mutable_metadata flag");
++    if (!crypto::check_key(op.creator_pubkey) || !crypto::check_key(op.mint_authority))
++      return fail(error, "Invalid creator or mint authority key");
++    if (op.collection_id != get_nft_collection_id(op.creator_pubkey, op.creator_nonce))
++      return fail(error, "collection_id does not match creator and nonce");
++    if (m_collections.count(op.collection_id))
++      return fail(error, "Duplicate NFT collection");
++    if (!verify_op(DOMAIN_COLLECTION, op, op.creator_pubkey))
++      return fail(error, "Invalid collection creator signature");
++
++    m_collections[op.collection_id] = {op.creator_pubkey, op.mint_authority, op.royalty_bps, op.max_supply, 0, 0,
++      op.mutable_metadata != 0, op.name, 0};
++    return true;
++  }
++
++  bool nft_ledger::apply(const tx_extra_nft_mint& op, std::string* error)
++  {
++    if (op.version != 1)
++      return fail(error, "Unsupported NFT mint version");
++    const auto col = m_collections.find(op.collection_id);
++    if (col == m_collections.end())
++      return fail(error, "Mint into unknown collection");
++    nft_collection_record& c = col->second;
++    if (op.mint_id != get_nft_mint_id(op.collection_id, op.serial, op.creator_nonce))
++      return fail(error, "mint_id does not match collection, serial and nonce");
++    if (m_nfts.count(op.mint_id))
++      return fail(error, "Duplicate NFT mint");
++    if (op.serial != c.minted)
++      return fail(error, "NFT serial must equal the collection's next serial");
++    if (c.max_supply && c.minted >= c.max_supply)
++      return fail(error, "Collection max supply reached");
++    if (!crypto::check_key(op.owner_pubkey))
++      return fail(error, "Invalid NFT owner key");
++    if (!printable(op.metadata_uri, NFT_MAX_METADATA_URI_SIZE, false))
++      return fail(error, "Invalid metadata URI");
++    if (!printable(op.attributes, NFT_MAX_ATTRIBUTES_SIZE, true))
++      return fail(error, "Invalid attributes");
++    if (!verify_op(DOMAIN_MINT, op, c.mint_authority))
++      return fail(error, "Unauthorized collection mint");
++
++    m_nfts[op.mint_id] = {op.collection_id, op.serial, op.creator_nonce, op.owner_pubkey, op.metadata_uri, op.attributes, 0, false};
++    m_owner_index[op.owner_pubkey].insert(op.mint_id);
++    ++c.minted;
++    return true;
++  }
++
++  bool nft_ledger::apply(const tx_extra_nft_transfer& op, std::string* error)
++  {
++    if (op.version != 1)
++      return fail(error, "Unsupported NFT transfer version");
++    const auto it = m_nfts.find(op.mint_id);
++    if (it == m_nfts.end())
++      return fail(error, "Transfer of unknown NFT");
++    nft_record& n = it->second;
++    if (n.burned)
++      return fail(error, "Transfer of burned NFT");
++    if (n.owner_pubkey != op.from_pubkey)
++      return fail(error, "Transfer sender is not the NFT owner");
++    if (op.sequence != n.sequence)
++      return fail(error, "Stale or replayed NFT transfer sequence");
++    if (!crypto::check_key(op.to_pubkey) || op.to_pubkey == op.from_pubkey)
++      return fail(error, "Invalid NFT transfer recipient");
++    if (!verify_op(DOMAIN_TRANSFER, op, op.from_pubkey))
++      return fail(error, "Invalid NFT owner signature");
++
++    nft_collection_record& c = m_collections.at(n.collection_id);
++    const uint64_t royalty = get_nft_royalty(op.sale_price, c.royalty_bps);
++    if (c.royalties_accrued > UINT64_MAX - royalty)
++      return fail(error, "Royalty accumulator overflow");
++    c.royalties_accrued += royalty;
++
++    m_owner_index[op.from_pubkey].erase(op.mint_id);
++    if (m_owner_index[op.from_pubkey].empty())
++      m_owner_index.erase(op.from_pubkey);
++    m_owner_index[op.to_pubkey].insert(op.mint_id);
++    n.owner_pubkey = op.to_pubkey;
++    ++n.sequence;
++    return true;
++  }
++
++  bool nft_ledger::apply(const tx_extra_nft_burn& op, std::string* error)
++  {
++    if (op.version != 1)
++      return fail(error, "Unsupported NFT burn version");
++    const auto it = m_nfts.find(op.mint_id);
++    if (it == m_nfts.end())
++      return fail(error, "Burn of unknown NFT");
++    nft_record& n = it->second;
++    if (n.burned)
++      return fail(error, "NFT already burned");
++    if (n.owner_pubkey != op.owner_pubkey)
++      return fail(error, "Burn signer is not the NFT owner");
++    if (op.sequence != n.sequence)
++      return fail(error, "Stale NFT burn sequence");
++    if (!verify_op(DOMAIN_BURN, op, op.owner_pubkey))
++      return fail(error, "Invalid NFT owner signature");
++
++    n.burned = true;
++    m_owner_index[op.owner_pubkey].erase(op.mint_id);
++    if (m_owner_index[op.owner_pubkey].empty())
++      m_owner_index.erase(op.owner_pubkey);
++    ++m_collections.at(n.collection_id).burned;
++    return true;
++  }
++
++  bool nft_ledger::apply(const tx_extra_l2_state_root& op, std::string* error)
++  {
++    if (op.version != 1)
++      return fail(error, "Unsupported L2 state root version");
++    const bool first = m_anchors.empty();
++    if (!crypto::check_key(op.authority) || (!first && op.authority != m_anchor_authority))
++      return fail(error, "L2 anchor signed by an unregistered authority");
++    if (first ? op.prev_root != crypto::null_hash : op.prev_root != m_anchors.back().state_root)
++      return fail(error, "L2 anchor prev_root does not extend the anchored chain");
++    if (!first && (op.l2_epoch != m_anchors.back().l2_epoch + 1 || op.l2_slot <= m_anchors.back().l2_slot))
++      return fail(error, "L2 anchor epoch/slot must strictly advance");
++    if (!verify_op(DOMAIN_L2_ROOT, op, op.authority))
++      return fail(error, "Invalid L2 anchor signature");
++    if (first)
++      m_anchor_authority = op.authority;
++    m_anchors.push_back({op.l2_epoch, op.l2_slot, op.state_root, op.prev_root, op.checkpoint_hash});
++    return true;
++  }
++
++  bool nft_ledger::apply(const tx_extra_bridge_exit& op, std::string* error)
++  {
++    if (op.version != 1)
++      return fail(error, "Unsupported bridge exit version");
++    if (m_anchors.empty() || op.authority != m_anchor_authority)
++      return fail(error, "Bridge exit signed by an unregistered authority");
++    if (op.l2_epoch > m_anchors.back().l2_epoch)
++      return fail(error, "Bridge exit references an epoch that is not anchored yet");
++    if (m_exits.count(op.exit_id))
++      return fail(error, "Bridge exit already settled");
++    if (!op.amount)
++      return fail(error, "Bridge exit amount is zero");
++    if (!verify_op(DOMAIN_EXIT, op, op.authority))
++      return fail(error, "Invalid bridge exit signature");
++    m_exits[op.exit_id] = {op.l2_epoch, op.amount, op.dest_hash};
++    return true;
++  }
++
++  bool nft_ledger::apply_tx_extra(const std::vector<uint8_t>& tx_extra, std::string* error)
++  {
++    if (error)
++      error->clear();
++    std::vector<tx_extra_field> fields;
++    if (!parse_tx_extra(tx_extra, fields))
++      return fail(error, "Malformed transaction extra");
++    size_t count = 0;
++    if (!count_nft_operations(tx_extra, count))
++      return fail(error, "Too many NFT operations in one transaction");
++    // Operations apply in tx_extra order; a failing operation aborts the tx and the caller discards its candidate ledger.
++    for (const tx_extra_field& f : fields)
++    {
++      bool ok = true;
++      if (const auto* op = boost::get<tx_extra_nft_collection>(&f)) ok = apply(*op, error);
++      else if (const auto* op = boost::get<tx_extra_nft_mint>(&f)) ok = apply(*op, error);
++      else if (const auto* op = boost::get<tx_extra_nft_transfer>(&f)) ok = apply(*op, error);
++      else if (const auto* op = boost::get<tx_extra_nft_burn>(&f)) ok = apply(*op, error);
++      else if (const auto* op = boost::get<tx_extra_l2_state_root>(&f)) ok = apply(*op, error);
++      else if (const auto* op = boost::get<tx_extra_bridge_exit>(&f)) ok = apply(*op, error);
++      if (!ok)
++        return false;
++    }
++    return true;
++  }
++
++  bool nft_ledger::revert(const tx_extra_nft_collection& op, std::string* error)
++  {
++    const auto it = m_collections.find(op.collection_id);
++    if (it == m_collections.end() || it->second.minted != 0)
++      return fail(error, "Cannot undo collection creation");
++    m_collections.erase(it);
++    return true;
++  }
++
++  bool nft_ledger::revert(const tx_extra_nft_mint& op, std::string* error)
++  {
++    const auto it = m_nfts.find(op.mint_id);
++    const auto col = m_collections.find(op.collection_id);
++    if (it == m_nfts.end() || col == m_collections.end() || it->second.sequence != 0
++      || it->second.burned || it->second.owner_pubkey != op.owner_pubkey || col->second.minted != op.serial + 1)
++      return fail(error, "Cannot undo NFT mint");
++    m_owner_index[op.owner_pubkey].erase(op.mint_id);
++    if (m_owner_index[op.owner_pubkey].empty())
++      m_owner_index.erase(op.owner_pubkey);
++    m_nfts.erase(it);
++    --col->second.minted;
++    return true;
++  }
++
++  bool nft_ledger::revert(const tx_extra_nft_transfer& op, std::string* error)
++  {
++    const auto it = m_nfts.find(op.mint_id);
++    if (it == m_nfts.end() || it->second.burned || it->second.owner_pubkey != op.to_pubkey || it->second.sequence != op.sequence + 1)
++      return fail(error, "Cannot undo NFT transfer");
++    nft_collection_record& c = m_collections.at(it->second.collection_id);
++    const uint64_t royalty = get_nft_royalty(op.sale_price, c.royalty_bps);
++    if (c.royalties_accrued < royalty)
++      return fail(error, "Cannot undo royalty accrual");
++    c.royalties_accrued -= royalty;
++    m_owner_index[op.to_pubkey].erase(op.mint_id);
++    if (m_owner_index[op.to_pubkey].empty())
++      m_owner_index.erase(op.to_pubkey);
++    m_owner_index[op.from_pubkey].insert(op.mint_id);
++    it->second.owner_pubkey = op.from_pubkey;
++    --it->second.sequence;
++    return true;
++  }
++
++  bool nft_ledger::revert(const tx_extra_nft_burn& op, std::string* error)
++  {
++    const auto it = m_nfts.find(op.mint_id);
++    if (it == m_nfts.end() || !it->second.burned || it->second.owner_pubkey != op.owner_pubkey)
++      return fail(error, "Cannot undo NFT burn");
++    it->second.burned = false;
++    m_owner_index[op.owner_pubkey].insert(op.mint_id);
++    --m_collections.at(it->second.collection_id).burned;
++    return true;
++  }
++
++  bool nft_ledger::revert(const tx_extra_l2_state_root& op, std::string* error)
++  {
++    if (m_anchors.empty() || m_anchors.back().state_root != op.state_root || m_anchors.back().l2_epoch != op.l2_epoch)
++      return fail(error, "Cannot undo L2 anchor");
++    m_anchors.pop_back();
++    if (m_anchors.empty())
++      m_anchor_authority = crypto::null_pkey;
++    return true;
++  }
++
++  bool nft_ledger::revert(const tx_extra_bridge_exit& op, std::string* error)
++  {
++    if (!m_exits.erase(op.exit_id))
++      return fail(error, "Cannot undo bridge exit");
++    return true;
++  }
++
++  bool nft_ledger::get_l2_anchor_tip(l2_anchor_record& record) const
++  {
++    if (m_anchors.empty())
++      return false;
++    record = m_anchors.back();
++    return true;
++  }
++
++  bool nft_ledger::get_bridge_exit(const crypto::hash& exit_id, bridge_exit_record& record) const
++  {
++    const auto it = m_exits.find(exit_id);
++    if (it == m_exits.end())
++      return false;
++    record = it->second;
++    return true;
++  }
++
++  bool nft_ledger::revert_tx_extra(const std::vector<uint8_t>& tx_extra, std::string* error)
++  {
++    if (error)
++      error->clear();
++    std::vector<tx_extra_field> fields;
++    if (!parse_tx_extra(tx_extra, fields))
++      return fail(error, "Malformed transaction extra");
++    for (auto f = fields.rbegin(); f != fields.rend(); ++f)
++    {
++      bool ok = true;
++      if (const auto* op = boost::get<tx_extra_nft_collection>(&*f)) ok = revert(*op, error);
++      else if (const auto* op = boost::get<tx_extra_nft_mint>(&*f)) ok = revert(*op, error);
++      else if (const auto* op = boost::get<tx_extra_nft_transfer>(&*f)) ok = revert(*op, error);
++      else if (const auto* op = boost::get<tx_extra_nft_burn>(&*f)) ok = revert(*op, error);
++      else if (const auto* op = boost::get<tx_extra_l2_state_root>(&*f)) ok = revert(*op, error);
++      else if (const auto* op = boost::get<tx_extra_bridge_exit>(&*f)) ok = revert(*op, error);
++      if (!ok)
++        return false;
++    }
++    return true;
++  }
++
++  bool nft_ledger::get_collection(const crypto::hash& collection_id, nft_collection_record& record) const
++  {
++    const auto it = m_collections.find(collection_id);
++    if (it == m_collections.end())
++      return false;
++    record = it->second;
++    return true;
++  }
++
++  bool nft_ledger::get_nft(const crypto::hash& mint_id, nft_record& record) const
++  {
++    const auto it = m_nfts.find(mint_id);
++    if (it == m_nfts.end())
++      return false;
++    record = it->second;
++    return true;
++  }
++
++  std::vector<crypto::hash> nft_ledger::get_nfts_by_owner(const crypto::public_key& owner) const
++  {
++    const auto it = m_owner_index.find(owner);
++    if (it == m_owner_index.end())
++      return {};
++    return std::vector<crypto::hash>(it->second.begin(), it->second.end());
++  }
++}

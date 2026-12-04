@@ -2371,6 +2371,112 @@ namespace cryptonote
     return true;
   }
   //------------------------------------------------------------------------------------------------------------------------------
+  bool core_rpc_server::on_get_nft_mint(const COMMAND_RPC_GET_NFT_MINT::request& req, COMMAND_RPC_GET_NFT_MINT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
+  {
+    crypto::hash mint_id;
+    if (!epee::string_tools::hex_to_pod(req.mint_id, mint_id))
+    {
+      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
+      error_resp.message = "Invalid NFT mint ID";
+      return false;
+    }
+    nft_record record;
+    res.found = m_core.get_blockchain_storage().get_nft(mint_id, record);
+    if (res.found)
+    {
+      res.mint_id = req.mint_id;
+      res.collection_id = epee::string_tools::pod_to_hex(record.collection_id);
+      res.serial = record.serial;
+      res.owner_pubkey = epee::string_tools::pod_to_hex(record.owner_pubkey);
+      res.metadata_uri = record.metadata_uri;
+      res.attributes = record.attributes;
+      res.sequence = record.sequence;
+      res.burned = record.burned;
+    }
+    res.status = CORE_RPC_STATUS_OK;
+    return true;
+  }
+  //------------------------------------------------------------------------------------------------------------------------------
+  bool core_rpc_server::on_get_nfts_by_owner(const COMMAND_RPC_GET_NFTS_BY_OWNER::request& req, COMMAND_RPC_GET_NFTS_BY_OWNER::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
+  {
+    crypto::public_key owner;
+    if (!epee::string_tools::hex_to_pod(req.owner_pubkey, owner))
+    {
+      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
+      error_resp.message = "Invalid owner public key";
+      return false;
+    }
+    for (const crypto::hash& id : m_core.get_blockchain_storage().get_nfts_by_owner(owner))
+      res.mint_ids.push_back(epee::string_tools::pod_to_hex(id));
+    res.status = CORE_RPC_STATUS_OK;
+    return true;
+  }
+  //------------------------------------------------------------------------------------------------------------------------------
+  bool core_rpc_server::on_get_collection_stats(const COMMAND_RPC_GET_COLLECTION_STATS::request& req, COMMAND_RPC_GET_COLLECTION_STATS::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
+  {
+    crypto::hash collection_id;
+    if (!epee::string_tools::hex_to_pod(req.collection_id, collection_id))
+    {
+      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
+      error_resp.message = "Invalid collection ID";
+      return false;
+    }
+    nft_collection_record record;
+    res.found = m_core.get_blockchain_storage().get_nft_collection(collection_id, record);
+    if (res.found)
+    {
+      res.collection_id = req.collection_id;
+      res.name = record.name;
+      res.creator_pubkey = epee::string_tools::pod_to_hex(record.creator_pubkey);
+      res.mint_authority = epee::string_tools::pod_to_hex(record.mint_authority);
+      res.royalty_bps = record.royalty_bps;
+      res.max_supply = record.max_supply;
+      res.minted = record.minted;
+      res.burned = record.burned;
+      res.mutable_metadata = record.mutable_metadata;
+      res.royalties_accrued = record.royalties_accrued;
+    }
+    res.status = CORE_RPC_STATUS_OK;
+    return true;
+  }
+  //------------------------------------------------------------------------------------------------------------------------------
+  bool core_rpc_server::on_get_l2_anchor(const COMMAND_RPC_GET_L2_ANCHOR::request& req, COMMAND_RPC_GET_L2_ANCHOR::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
+  {
+    l2_anchor_record record;
+    res.found = m_core.get_blockchain_storage().get_l2_anchor_tip(record);
+    if (res.found)
+    {
+      res.l2_epoch = record.l2_epoch;
+      res.l2_slot = record.l2_slot;
+      res.state_root = epee::string_tools::pod_to_hex(record.state_root);
+      res.prev_root = epee::string_tools::pod_to_hex(record.prev_root);
+      res.checkpoint_hash = epee::string_tools::pod_to_hex(record.checkpoint_hash);
+    }
+    res.status = CORE_RPC_STATUS_OK;
+    return true;
+  }
+  //------------------------------------------------------------------------------------------------------------------------------
+  bool core_rpc_server::on_get_bridge_exit(const COMMAND_RPC_GET_BRIDGE_EXIT::request& req, COMMAND_RPC_GET_BRIDGE_EXIT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
+  {
+    crypto::hash exit_id;
+    if (!epee::string_tools::hex_to_pod(req.exit_id, exit_id))
+    {
+      error_resp.code = CORE_RPC_ERROR_CODE_WRONG_PARAM;
+      error_resp.message = "Invalid bridge exit ID";
+      return false;
+    }
+    bridge_exit_record record;
+    res.settled = m_core.get_blockchain_storage().get_bridge_exit(exit_id, record);
+    if (res.settled)
+    {
+      res.l2_epoch = record.l2_epoch;
+      res.amount = record.amount;
+      res.dest_hash = epee::string_tools::pod_to_hex(record.dest_hash);
+    }
+    res.status = CORE_RPC_STATUS_OK;
+    return true;
+  }
+  //------------------------------------------------------------------------------------------------------------------------------
   bool core_rpc_server::on_hard_fork_info(const COMMAND_RPC_HARD_FORK_INFO::request& req, COMMAND_RPC_HARD_FORK_INFO::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx)
   {
     RPC_TRACKER(hard_fork_info);

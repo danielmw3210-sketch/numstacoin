@@ -854,6 +854,171 @@ inline const std::string get_rpc_status(const bool trusted_daemon, const std::st
     typedef epee::misc_utils::struct_init<response_t> response;
   };
   //-----------------------------------------------
+  struct COMMAND_RPC_GET_NFT_MINT
+  {
+    struct request_t: public rpc_request_base
+    {
+      std::string mint_id;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_request_base)
+        KV_SERIALIZE(mint_id)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<request_t> request;
+
+    struct response_t: public rpc_response_base
+    {
+      bool found;
+      std::string mint_id;
+      std::string collection_id;
+      uint64_t serial;
+      std::string owner_pubkey;
+      std::string metadata_uri;
+      std::string attributes;
+      uint64_t sequence;
+      bool burned;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_response_base)
+        KV_SERIALIZE(found)
+        KV_SERIALIZE(mint_id)
+        KV_SERIALIZE(collection_id)
+        KV_SERIALIZE(serial)
+        KV_SERIALIZE(owner_pubkey)
+        KV_SERIALIZE(metadata_uri)
+        KV_SERIALIZE(attributes)
+        KV_SERIALIZE(sequence)
+        KV_SERIALIZE(burned)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<response_t> response;
+  };
+  //-----------------------------------------------
+  struct COMMAND_RPC_GET_NFTS_BY_OWNER
+  {
+    struct request_t: public rpc_request_base
+    {
+      std::string owner_pubkey;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_request_base)
+        KV_SERIALIZE(owner_pubkey)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<request_t> request;
+
+    struct response_t: public rpc_response_base
+    {
+      std::vector<std::string> mint_ids;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_response_base)
+        KV_SERIALIZE(mint_ids)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<response_t> response;
+  };
+  //-----------------------------------------------
+  struct COMMAND_RPC_GET_COLLECTION_STATS
+  {
+    struct request_t: public rpc_request_base
+    {
+      std::string collection_id;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_request_base)
+        KV_SERIALIZE(collection_id)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<request_t> request;
+
+    struct response_t: public rpc_response_base
+    {
+      bool found;
+      std::string collection_id;
+      std::string name;
+      std::string creator_pubkey;
+      std::string mint_authority;
+      uint32_t royalty_bps;
+      uint64_t max_supply;
+      uint64_t minted;
+      uint64_t burned;
+      bool mutable_metadata;
+      uint64_t royalties_accrued;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_response_base)
+        KV_SERIALIZE(found)
+        KV_SERIALIZE(collection_id)
+        KV_SERIALIZE(name)
+        KV_SERIALIZE(creator_pubkey)
+        KV_SERIALIZE(mint_authority)
+        KV_SERIALIZE(royalty_bps)
+        KV_SERIALIZE(max_supply)
+        KV_SERIALIZE(minted)
+        KV_SERIALIZE(burned)
+        KV_SERIALIZE(mutable_metadata)
+        KV_SERIALIZE(royalties_accrued)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<response_t> response;
+  };
+  //-----------------------------------------------
+  struct COMMAND_RPC_GET_L2_ANCHOR
+  {
+    struct request_t: public rpc_request_base
+    {
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_request_base)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<request_t> request;
+
+    struct response_t: public rpc_response_base
+    {
+      bool found;
+      uint64_t l2_epoch;
+      uint64_t l2_slot;
+      std::string state_root;
+      std::string prev_root;
+      std::string checkpoint_hash;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_response_base)
+        KV_SERIALIZE(found)
+        KV_SERIALIZE(l2_epoch)
+        KV_SERIALIZE(l2_slot)
+        KV_SERIALIZE(state_root)
+        KV_SERIALIZE(prev_root)
+        KV_SERIALIZE(checkpoint_hash)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<response_t> response;
+  };
+  //-----------------------------------------------
+  struct COMMAND_RPC_GET_BRIDGE_EXIT
+  {
+    struct request_t: public rpc_request_base
+    {
+      std::string exit_id;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_request_base)
+        KV_SERIALIZE(exit_id)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<request_t> request;
+
+    struct response_t: public rpc_response_base
+    {
+      bool settled;
+      uint64_t l2_epoch;
+      uint64_t amount;
+      std::string dest_hash;
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_PARENT(rpc_response_base)
+        KV_SERIALIZE(settled)
+        KV_SERIALIZE(l2_epoch)
+        KV_SERIALIZE(amount)
+        KV_SERIALIZE(dest_hash)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<response_t> response;
+  };
+  //-----------------------------------------------
   struct COMMAND_RPC_GET_NET_STATS
   {
     struct request_t: public rpc_request_base

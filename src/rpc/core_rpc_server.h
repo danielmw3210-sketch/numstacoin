@@ -160,6 +160,11 @@ namespace cryptonote
         MAP_JON_RPC_WE("get_numista_asset", on_get_numista_asset, COMMAND_RPC_GET_NUMISTA_ASSET)
         MAP_JON_RPC_WE("get_numista_asset_balance", on_get_numista_asset_balance, COMMAND_RPC_GET_NUMISTA_ASSET_BALANCE)
         MAP_JON_RPC_WE("get_numista_asset_username_key", on_get_numista_asset_username_key, COMMAND_RPC_GET_NUMISTA_ASSET_USERNAME_KEY)
+        MAP_JON_RPC_WE("get_nft_mint", on_get_nft_mint, COMMAND_RPC_GET_NFT_MINT)
+        MAP_JON_RPC_WE("get_nfts_by_owner", on_get_nfts_by_owner, COMMAND_RPC_GET_NFTS_BY_OWNER)
+        MAP_JON_RPC_WE("get_collection_stats", on_get_collection_stats, COMMAND_RPC_GET_COLLECTION_STATS)
+        MAP_JON_RPC_WE("get_l2_anchor", on_get_l2_anchor, COMMAND_RPC_GET_L2_ANCHOR)
+        MAP_JON_RPC_WE("get_bridge_exit", on_get_bridge_exit, COMMAND_RPC_GET_BRIDGE_EXIT)
         MAP_JON_RPC_WE("hard_fork_info",         on_hard_fork_info,             COMMAND_RPC_HARD_FORK_INFO)
         MAP_JON_RPC_WE_IF("set_bans",            on_set_bans,                   COMMAND_RPC_SETBANS, !m_restricted)
         MAP_JON_RPC_WE_IF("get_bans",            on_get_bans,                   COMMAND_RPC_GETBANS, !m_restricted)
@@ -233,6 +238,11 @@ namespace cryptonote
     bool on_get_info_json(const COMMAND_RPC_GET_INFO::request& req, COMMAND_RPC_GET_INFO::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
     bool on_get_numista_asset(const COMMAND_RPC_GET_NUMISTA_ASSET::request& req, COMMAND_RPC_GET_NUMISTA_ASSET::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
     bool on_get_numista_asset_balance(const COMMAND_RPC_GET_NUMISTA_ASSET_BALANCE::request& req, COMMAND_RPC_GET_NUMISTA_ASSET_BALANCE::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+    bool on_get_nft_mint(const COMMAND_RPC_GET_NFT_MINT::request& req, COMMAND_RPC_GET_NFT_MINT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+    bool on_get_nfts_by_owner(const COMMAND_RPC_GET_NFTS_BY_OWNER::request& req, COMMAND_RPC_GET_NFTS_BY_OWNER::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+    bool on_get_collection_stats(const COMMAND_RPC_GET_COLLECTION_STATS::request& req, COMMAND_RPC_GET_COLLECTION_STATS::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+    bool on_get_l2_anchor(const COMMAND_RPC_GET_L2_ANCHOR::request& req, COMMAND_RPC_GET_L2_ANCHOR::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
+    bool on_get_bridge_exit(const COMMAND_RPC_GET_BRIDGE_EXIT::request& req, COMMAND_RPC_GET_BRIDGE_EXIT::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
     bool on_get_numista_asset_username_key(const COMMAND_RPC_GET_NUMISTA_ASSET_USERNAME_KEY::request& req, COMMAND_RPC_GET_NUMISTA_ASSET_USERNAME_KEY::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
     bool on_hard_fork_info(const COMMAND_RPC_HARD_FORK_INFO::request& req, COMMAND_RPC_HARD_FORK_INFO::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);
     bool on_set_bans(const COMMAND_RPC_SETBANS::request& req, COMMAND_RPC_SETBANS::response& res, epee::json_rpc::error& error_resp, const connection_context *ctx = NULL);

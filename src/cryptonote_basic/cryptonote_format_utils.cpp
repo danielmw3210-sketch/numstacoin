@@ -789,6 +789,12 @@ namespace cryptonote
     if (!pick<tx_extra_nonce>(nar, tx_extra_fields, TX_EXTRA_NONCE)) return false;
     if (!pick<tx_extra_merge_mining_tag>(nar, tx_extra_fields, TX_EXTRA_MERGE_MINING_TAG)) return false;
     if (!pick<tx_extra_numista_asset>(nar, tx_extra_fields, TX_EXTRA_TAG_NUMISTA_ASSET)) return false;
+    if (!pick<tx_extra_nft_collection>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_COLLECTION)) return false;
+    if (!pick<tx_extra_nft_mint>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_MINT)) return false;
+    if (!pick<tx_extra_nft_transfer>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_TRANSFER)) return false;
+    if (!pick<tx_extra_nft_burn>(nar, tx_extra_fields, TX_EXTRA_TAG_NFT_BURN)) return false;
+    if (!pick<tx_extra_l2_state_root>(nar, tx_extra_fields, TX_EXTRA_TAG_L2_STATE_ROOT)) return false;
+    if (!pick<tx_extra_bridge_exit>(nar, tx_extra_fields, TX_EXTRA_TAG_BRIDGE_EXIT)) return false;
     if (!pick<tx_extra_mysterious_minergate>(nar, tx_extra_fields, TX_EXTRA_MYSTERIOUS_MINERGATE_TAG)) return false;
     if (!pick<tx_extra_padding>(nar, tx_extra_fields, TX_EXTRA_TAG_PADDING)) return false;
 

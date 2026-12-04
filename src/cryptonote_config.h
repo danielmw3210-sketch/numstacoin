@@ -202,7 +202,23 @@ static_assert(CURRENCY_PROTOCOL_MAX_OBJECT_REQUEST_COUNT >= BLOCKS_SYNCHRONIZING
 #define HF_VERSION_VIEW_TAGS                    15
 #define HF_VERSION_2021_SCALING                 15
 #define HF_VERSION_NUMISTA_ASSETS                17
-#define MAX_HF_VERSION                          17 // max version supported by code, not necessarily activated/enabled
+// Hardfork v2 (experimental, branch exp/l2-gpu-nft-hardfork): consensus-validated NFT layer.
+// Never scheduled in numista_testnet_hard_forks (the production profile); only testnet/stagenet
+// carry an activation entry, overridable at build time with -DHF_V2_NFT_LAYER_TESTNET_HEIGHT=<n>.
+#define HF_V2_NFT_LAYER                         18
+#ifndef HF_V2_NFT_LAYER_TESTNET_HEIGHT
+#define HF_V2_NFT_LAYER_TESTNET_HEIGHT          2000000
+#endif
+#ifndef HF_V2_NFT_LAYER_STAGENET_HEIGHT
+#define HF_V2_NFT_LAYER_STAGENET_HEIGHT         1500000
+#endif
+#define MAX_HF_VERSION                          18 // max version supported by code, not necessarily activated/enabled
+
+#define NFT_MAX_ROYALTY_BPS                     10000
+#define NFT_MAX_NAME_SIZE                       64
+#define NFT_MAX_METADATA_URI_SIZE               256
+#define NFT_MAX_ATTRIBUTES_SIZE                 1024
+#define NFT_MAX_OPS_PER_TX                      16
 
 namespace config
 {
@@ -302,6 +318,13 @@ namespace config
       } }; // Bender's daydream
     std::string const GENESIS_TX = "013c01ff0001ffffffffffff03029b2e4c0281c0b02e7c53291a94d1d0cbff8883f8024f5142ee494ffbbd08807121017767aafcde9be00dcfd098715ebcf7f410daebc582fda69d24a28e9d0bc890d1";
     uint32_t const GENESIS_NONCE = 10001;
+  }
+
+  // Experimental NFT-fork testnet (run monerod --testnet --p2p-bind-port 58080 --rpc-bind-port 58081)
+  namespace nft_fork_experiment
+  {
+    uint16_t const P2P_PORT = 58080;
+    uint16_t const RPC_PORT = 58081;
   }
 
   namespace stagenet

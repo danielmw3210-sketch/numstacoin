@@ -464,6 +464,11 @@ bool Blockchain::init(BlockchainDB* db, const network_type nettype, bool offline
     m_tx_pool.on_blockchain_dec(top_block_height, top_block_hash);
   }
 
+  if (!rebuild_nft_state())
+  {
+    MERROR("Failed to reconstruct NFT layer state from the canonical blockchain");
+    return false;
+  }
   if (!rebuild_numista_asset_state())
   {
     MERROR("Failed to reconstruct Numista asset state from the canonical blockchain");
@@ -612,6 +617,106 @@ bool Blockchain::get_numista_asset_username_key(const std::string& username, cry
   return m_numista_assets.get_username_key(username, key);
 }
 
+bool Blockchain::check_nft_tx(const transaction& tx) const
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+
+  size_t op_count = 0;
+  const bool parsed = count_nft_operations(tx.extra, op_count);
+  if (get_current_hard_fork_version() < HF_V2_NFT_LAYER)
+    return !op_count; // relay policy only; NFT tags are ignored by consensus before activation
+  if (!parsed)
+    return false;
+  if (!op_count)
+    return true;
+
+  nft_ledger candidate = m_nft_ledger;
+  std::string error;
+  if (!candidate.apply_tx_extra(tx.extra, &error))
+  {
+    MDEBUG("Rejecting invalid NFT transaction: " << error);
+    return false;
+  }
+  return true;
+}
+//------------------------------------------------------------------
+bool Blockchain::get_nft(const crypto::hash& mint_id, nft_record& record) const
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+  return m_nft_ledger.get_nft(mint_id, record);
+}
+//------------------------------------------------------------------
+bool Blockchain::get_nft_collection(const crypto::hash& collection_id, nft_collection_record& record) const
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+  return m_nft_ledger.get_collection(collection_id, record);
+}
+//------------------------------------------------------------------
+std::vector<crypto::hash> Blockchain::get_nfts_by_owner(const crypto::public_key& owner) const
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+  return m_nft_ledger.get_nfts_by_owner(owner);
+}
+//------------------------------------------------------------------
+bool Blockchain::get_l2_anchor_tip(l2_anchor_record& record) const
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+  return m_nft_ledger.get_l2_anchor_tip(record);
+}
+//------------------------------------------------------------------
+bool Blockchain::get_bridge_exit(const crypto::hash& exit_id, bridge_exit_record& record) const
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+  return m_nft_ledger.get_bridge_exit(exit_id, record);
+}
+//------------------------------------------------------------------
+bool Blockchain::rebuild_nft_state()
+{
+  CRITICAL_REGION_LOCAL1(m_blockchain_lock);
+
+  nft_ledger rebuilt;
+  const uint64_t chain_height = m_db->height();
+  const uint64_t activation_height = m_hardfork->get_earliest_ideal_height_for_version(HF_V2_NFT_LAYER);
+  for (uint64_t height = activation_height; height < chain_height; ++height)
+  {
+    const block block = m_db->get_block_from_height(height);
+    size_t op_count = 0;
+    if (block.major_version < HF_V2_NFT_LAYER)
+      continue;
+    if (!count_nft_operations(block.miner_tx.extra, op_count) || op_count)
+    {
+      MERROR("Invalid NFT operation in miner transaction at height " << height);
+      return false;
+    }
+    for (const crypto::hash& tx_hash : block.tx_hashes)
+    {
+      transaction tx;
+      if (!m_db->get_tx(tx_hash, tx))
+      {
+        MERROR("Failed to load transaction " << tx_hash << " while rebuilding NFT state");
+        return false;
+      }
+      if (!count_nft_operations(tx.extra, op_count))
+      {
+        MERROR("Malformed NFT data in transaction " << tx_hash);
+        return false;
+      }
+      if (!op_count)
+        continue;
+      if (block.major_version < HF_V2_NFT_LAYER)
+        continue;
+      std::string error;
+      if (!rebuilt.apply_tx_extra(tx.extra, &error))
+      {
+        MERROR("Invalid NFT operation in transaction " << tx_hash << " at height " << height << ": " << error);
+        return false;
+      }
+    }
+  }
+  m_nft_ledger = std::move(rebuilt);
+  return true;
+}
+//------------------------------------------------------------------
 bool Blockchain::rebuild_numista_asset_state()
 {
   CRITICAL_REGION_LOCAL1(m_blockchain_lock);
@@ -694,6 +799,8 @@ void Blockchain::pop_blocks(uint64_t nblocks, const bool keep_txs)
       m_db->batch_abort();
     if (!rebuild_numista_asset_state())
       LOG_ERROR("Failed to restore Numista asset state after aborted block pop batch");
+    if (!rebuild_nft_state())
+      LOG_ERROR("Failed to restore NFT state after aborted block pop batch");
     return;
   }
 
@@ -745,6 +852,14 @@ block Blockchain::pop_block_from_blockchain(bool keep_txs)
 
   // make sure the hard fork object updates its current version
   m_hardfork->on_block_popped(1);
+
+  if (popped_block.major_version >= HF_V2_NFT_LAYER)
+  for (auto tx_it = popped_txs.rbegin(); tx_it != popped_txs.rend(); ++tx_it)
+  {
+    std::string error;
+    if (!m_nft_ledger.revert_tx_extra(tx_it->extra, &error))
+      CHECK_AND_ASSERT_THROW_MES(false, "Failed to revert NFT state while popping block: " << error);
+  }
 
   if (m_nettype == NUMISTA_TESTNET)
     for (const transaction& tx : popped_txs)
@@ -4060,6 +4175,17 @@ leave:
     goto leave;
   }
 
+  if (hf_version >= HF_V2_NFT_LAYER)
+  {
+    size_t miner_nft_ops = 0;
+    if (!count_nft_operations(bl.miner_tx.extra, miner_nft_ops) || miner_nft_ops)
+    {
+      MERROR_VER("Miner transaction contains an NFT operation");
+      bvc.m_verifivation_failed = true;
+      goto leave;
+    }
+  }
+
   if (m_nettype == NUMISTA_TESTNET
     && (!has_numista_asset_operation(bl.miner_tx.extra, miner_has_asset_operation)
       || miner_has_asset_operation))
@@ -4258,6 +4384,7 @@ leave:
   txs_meta.reserve(bl.tx_hashes.size());
   txpool_events.reserve(bl.tx_hashes.size());
   numista_asset_ledger candidate_numista_assets = m_numista_assets;
+  nft_ledger candidate_nft_ledger = m_nft_ledger;
   for (const crypto::hash& tx_id : bl.tx_hashes)
   {
     TIME_MEASURE_START(aa);
@@ -4363,6 +4490,29 @@ leave:
     TIME_MEASURE_FINISH(dd);
     t_dblspnd += dd;
     TIME_MEASURE_START(cc);
+
+    if (hf_version >= HF_V2_NFT_LAYER)
+    {
+      size_t nft_op_count = 0;
+      if (!count_nft_operations(tx.extra, nft_op_count))
+      {
+        MERROR_VER("Transaction has malformed NFT data");
+        bvc.m_verifivation_failed = true;
+        add_block_as_invalid(bl, id);
+        return_txs_to_pool();
+        return false;
+      }
+      std::string nft_error;
+      if (nft_op_count && !candidate_nft_ledger.apply_tx_extra(tx.extra, &nft_error))
+      {
+        // Rejects duplicate mints, unauthorized collection mints and double-spent NFT ids.
+        MERROR_VER("Invalid NFT operation in transaction " << tx_id << ": " << nft_error);
+        bvc.m_verifivation_failed = true;
+        add_block_as_invalid(bl, id);
+        return_txs_to_pool();
+        return false;
+      }
+    }
 
     if (m_nettype == NUMISTA_TESTNET)
     {
@@ -4475,6 +4625,10 @@ leave:
       cryptonote::blobdata bd = cryptonote::block_to_blob(bl);
       new_height = m_db->add_block(std::make_pair(bl, std::move(bd)), block_weight, long_term_block_weight, cumulative_difficulty, already_generated_coins, txs, transparent_amount_commitments);
       m_numista_assets = std::move(candidate_numista_assets);
+      m_nft_ledger = std::move(candidate_nft_ledger);
+      
+      // Regenerate player stamina on new block
+      m_stamina_system.regenerate_stamina(new_height - 1);
     }
     catch (const KEY_IMAGE_EXISTS& e)
     {
@@ -5821,6 +5975,33 @@ void Blockchain::send_miner_notifications(uint64_t height, const crypto::hash &s
   {
     notifier(major_version, height, prev_id, seed_hash, diff, median_weight, already_generated_coins, tx_backlog);
   }
+}
+
+//--------------------------------------------------------------
+// Stamina System Implementation
+//--------------------------------------------------------------
+
+bool Blockchain::can_perform_stamina_action(const std::string& username, const std::string& action_type) {
+  CRITICAL_REGION_LOCAL(m_blockchain_lock);
+  uint64_t stamina_cost = m_stamina_system.get_action_cost(action_type);
+  if (stamina_cost == 0) {
+    return false; // Unknown action type
+  }
+  return m_stamina_system.can_perform_action(username, stamina_cost);
+}
+
+bool Blockchain::consume_player_stamina(const std::string& username, const std::string& action_type) {
+  CRITICAL_REGION_LOCAL(m_blockchain_lock);
+  uint64_t stamina_cost = m_stamina_system.get_action_cost(action_type);
+  if (stamina_cost == 0) {
+    return false; // Unknown action type
+  }
+  
+  if (!m_stamina_system.can_perform_action(username, stamina_cost)) {
+    return false;
+  }
+  
+  return m_stamina_system.consume_stamina(username, stamina_cost);
 }
 
 namespace cryptonote {

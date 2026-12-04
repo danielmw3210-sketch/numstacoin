@@ -50,6 +50,7 @@ set(cryptonote_basic_sources
   cryptonote_basic_impl.cpp
   cryptonote_format_utils.cpp
   numista_assets.cpp
+  nft_ledger.cpp
   difficulty.cpp
   hardfork.cpp
   merge_mining.cpp

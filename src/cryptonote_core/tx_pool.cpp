@@ -242,6 +242,14 @@ namespace cryptonote
     // assume failure during verification steps until success is certain
     tvc.m_verifivation_failed = true;
 
+    if (!kept_by_block && !m_blockchain.check_nft_tx(tx))
+    {
+      LOG_PRINT_L1("transaction " << id << " failed NFT layer consensus validation");
+      tvc.m_verifivation_failed = true;
+      tvc.m_no_drop_offense = true;
+      return false;
+    }
+
     if (!kept_by_block && !m_blockchain.check_numista_asset_tx(tx))
     {
       LOG_PRINT_L1("transaction " << id << " failed Numista asset consensus validation");
@@ -1589,7 +1597,7 @@ namespace cryptonote
       return false;
     }
 
-    static_assert(MAX_HF_VERSION == HF_VERSION_NUMISTA_ASSETS, "Check below weights and limits for new hardfork versions");
+    static_assert(MAX_HF_VERSION == HF_V2_NFT_LAYER, "Check below weights and limits for new hardfork versions");
     const relay_category category = include_sensitive ? relay_category::legacy : relay_category::broadcasted;
     const size_t max_total_weight_pre_v5 = (130 * median_weight) / 100;
     const size_t max_total_weight_v5 = 2 * median_weight;

@@ -27,6 +27,7 @@
 // THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "hardforks.h"
+#include "cryptonote_config.h"
 
 #undef MONERO_DEFAULT_LOG_CATEGORY
 #define MONERO_DEFAULT_LOG_CATEGORY "blockchain.hardforks"
@@ -100,6 +101,8 @@ const hardfork_t testnet_hard_forks[] = {
   { 14, 1544659, 0, 1599069377 },
   { 15, 1982800, 0, 1652727000 },
   { 16, 1983520, 0, 1652813400 },
+  { 17, HF_V2_NFT_LAYER_TESTNET_HEIGHT - 720, 0, 1795085411 },
+  { 18, HF_V2_NFT_LAYER_TESTNET_HEIGHT, 0, 1795085412 },
 };
 const size_t num_testnet_hard_forks = sizeof(testnet_hard_forks) / sizeof(testnet_hard_forks[0]);
 const uint64_t testnet_hard_fork_version_1_till = 624633;
@@ -124,6 +127,8 @@ const hardfork_t stagenet_hard_forks[] = {
   { 14, 676125, 0, 1598180818 },
   { 15, 1151000, 0, 1656629117 },
   { 16, 1151720, 0, 1656629118 },
+  { 17, HF_V2_NFT_LAYER_STAGENET_HEIGHT - 720, 0, 1795085411 },
+  { 18, HF_V2_NFT_LAYER_STAGENET_HEIGHT, 0, 1795085412 },
 };
 const size_t num_stagenet_hard_forks = sizeof(stagenet_hard_forks) / sizeof(stagenet_hard_forks[0]);
 

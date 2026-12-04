@@ -43,6 +43,7 @@
 
 #include "version.h"
 #include "wallet_rpc_server.h"
+#include "cryptonote_basic/nft_ledger.h"
 #include "wallet/wallet_args.h"
 #include "common/command_line.h"
 #include "common/i18n.h"
@@ -1454,6 +1455,159 @@ namespace tools
       return false;
     }
     return true;
+  }
+  //------------------------------------------------------------------------------------------------------------------------------
+  bool wallet_rpc_server::nft_operation(const std::string& action, const wallet_rpc::COMMAND_RPC_NFT_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NFT_OPERATION::response& res, epee::json_rpc::error& er)
+  {
+    if (m_restricted)
+    {
+      er.code = WALLET_RPC_ERROR_CODE_DENIED;
+      er.message = "Command unavailable in restricted mode.";
+      return false;
+    }
+    if (!m_wallet)
+      return not_open(er);
+    if (!fee_priority_utilities::is_valid(req.priority))
+    {
+      er.code = WALLET_RPC_ERROR_CODE_INVALID_FEE_PRIORITY;
+      er.message = "Invalid priority value. Must be between 0 and 4.";
+      return false;
+    }
+    CHECK_MULTISIG_ENABLED();
+    if (m_wallet->watch_only())
+    {
+      er.code = WALLET_RPC_ERROR_CODE_WATCH_ONLY;
+      er.message = "NFT operations require the spend key; this wallet is watch-only.";
+      return false;
+    }
+
+    const cryptonote::account_keys& keys = m_wallet->get_account().get_keys();
+    const crypto::public_key self_pub = keys.m_account_address.m_spend_public_key;
+    const crypto::secret_key& self_sec = keys.m_spend_secret_key;
+
+    auto bad = [&er](const char* message) {
+      er.code = WALLET_RPC_ERROR_CODE_INVALID_NFT_OPERATION;
+      er.message = message;
+      return false;
+    };
+    auto parse = [](const std::string& hex, auto& pod) { return epee::string_tools::hex_to_pod(hex, pod); };
+
+    std::vector<uint8_t> extra;
+    std::vector<cryptonote::tx_destination_entry> dsts;
+    bool ok = false;
+
+    if (action == "create_collection")
+    {
+      cryptonote::tx_extra_nft_collection op;
+      op.creator_pubkey = self_pub;
+      op.mint_authority = req.mint_authority.empty() ? self_pub : crypto::public_key{};
+      if (!req.mint_authority.empty() && !parse(req.mint_authority, op.mint_authority))
+        return bad("mint_authority must be a 32-byte public key encoded as hex");
+      if (req.royalty_bps > NFT_MAX_ROYALTY_BPS)
+        return bad("royalty_bps must be <= 10000");
+      op.creator_nonce = req.creator_nonce;
+      op.royalty_bps = static_cast<uint16_t>(req.royalty_bps);
+      op.max_supply = req.max_supply;
+      op.mutable_metadata = req.mutable_metadata ? 1 : 0;
+      op.name = req.name;
+      op.collection_id = cryptonote::get_nft_collection_id(self_pub, op.creator_nonce);
+      ok = cryptonote::sign_nft_collection(op, self_pub, self_sec) && cryptonote::add_nft_collection_operation(extra, op);
+    }
+    else if (action == "mint_nft")
+    {
+      cryptonote::tx_extra_nft_mint op;
+      if (!parse(req.collection_id, op.collection_id) || !parse(req.owner_pubkey, op.owner_pubkey))
+        return bad("collection_id and owner_pubkey must be 32-byte values encoded as hex");
+      op.serial = req.serial;
+      op.creator_nonce = req.creator_nonce;
+      op.mint_id = cryptonote::get_nft_mint_id(op.collection_id, op.serial, op.creator_nonce);
+      op.metadata_uri = req.metadata_uri;
+      op.attributes = req.attributes;
+      // The wallet must hold the collection's mint authority key; the chain rejects any other signer.
+      ok = cryptonote::sign_nft_mint(op, self_pub, self_sec) && cryptonote::add_nft_mint_operation(extra, op);
+    }
+    else if (action == "transfer_nft")
+    {
+      cryptonote::tx_extra_nft_transfer op;
+      if (!parse(req.mint_id, op.mint_id) || !parse(req.to_pubkey, op.to_pubkey))
+        return bad("mint_id and to_pubkey must be 32-byte values encoded as hex");
+      op.from_pubkey = self_pub;
+      op.sale_price = req.sale_price;
+      op.sequence = req.sequence;
+      ok = cryptonote::sign_nft_transfer(op, self_pub, self_sec) && cryptonote::add_nft_transfer_operation(extra, op);
+    }
+    else if (action == "burn_nft")
+    {
+      cryptonote::tx_extra_nft_burn op;
+      if (!parse(req.mint_id, op.mint_id))
+        return bad("mint_id must be a 32-byte value encoded as hex");
+      op.owner_pubkey = self_pub;
+      op.sequence = req.sequence;
+      ok = cryptonote::sign_nft_burn(op, self_pub, self_sec) && cryptonote::add_nft_burn_operation(extra, op);
+    }
+    else if (action == "l2_anchor_state_root")
+    {
+      cryptonote::tx_extra_l2_state_root op;
+      if (!parse(req.state_root, op.state_root) || !parse(req.checkpoint_hash, op.checkpoint_hash)
+        || (!req.prev_root.empty() && !parse(req.prev_root, op.prev_root)))
+        return bad("state_root, prev_root and checkpoint_hash must be 32-byte values encoded as hex");
+      op.l2_epoch = req.l2_epoch;
+      op.l2_slot = req.l2_slot;
+      op.authority = self_pub;
+      ok = cryptonote::sign_l2_state_root(op, self_pub, self_sec) && cryptonote::add_l2_state_root_operation(extra, op);
+    }
+    else if (action == "l2_bridge_exit")
+    {
+      cryptonote::tx_extra_bridge_exit op;
+      if (!parse(req.exit_id, op.exit_id))
+        return bad("exit_id must be a 32-byte value encoded as hex");
+      if (!req.amount || req.destination.empty())
+        return bad("amount and destination are required");
+      op.l2_epoch = req.l2_epoch;
+      op.amount = req.amount;
+      op.dest_hash = crypto::cn_fast_hash(req.destination.data(), req.destination.size());
+      op.authority = self_pub;
+      // The payout and the exit marker travel in ONE RingCT transaction: the funds go to a stealth
+      // one-time address, and consensus accepts each exit_id only once.
+      std::list<wallet_rpc::transfer_destination> destinations;
+      destinations.push_back({req.amount, req.destination});
+      if (!validate_transfer(destinations, "", dsts, extra, true, er))
+        return false;
+      ok = cryptonote::sign_bridge_exit(op, self_pub, self_sec) && cryptonote::add_bridge_exit_operation(extra, op);
+    }
+    else
+      return bad("unknown NFT operation");
+
+    if (!ok)
+    {
+      er.code = WALLET_RPC_ERROR_CODE_UNKNOWN_ERROR;
+      er.message = "Failed to build or sign the NFT operation";
+      return false;
+    }
+
+    try
+    {
+      if (dsts.empty())
+        dsts.emplace_back(1, keys.m_account_address, false);
+      const uint64_t mixin = m_wallet->adjust_mixin(req.ring_size ? req.ring_size - 1 : 0);
+      const fee_priority priority = m_wallet->adjust_priority(fee_priority_utilities::from_integral(req.priority));
+      std::vector<wallet2::pending_tx> ptx_vector = m_wallet->create_transactions_2(
+        dsts, mixin, priority, extra, req.account_index, req.subaddr_indices);
+      if (ptx_vector.size() != 1)
+      {
+        er.code = WALLET_RPC_ERROR_CODE_TX_TOO_LARGE;
+        er.message = "NFT operation must fit in one transaction";
+        return false;
+      }
+      return fill_response(ptx_vector, req.get_tx_key, res.tx_key, res.amount, res.amounts_by_dest, res.fee, res.weight,
+        res.multisig_txset, res.unsigned_txset, req.do_not_relay, res.tx_hash, req.get_tx_hex, res.tx_blob,
+        req.get_tx_metadata, res.tx_metadata, res.spent_key_images, er);
+    }
+    catch (const std::exception&)
+    {
+      handle_rpc_exception(std::current_exception(), er, WALLET_RPC_ERROR_CODE_GENERIC_TRANSFER_ERROR);
+      return false;
+    }
   }
   //------------------------------------------------------------------------------------------------------------------------------
   bool wallet_rpc_server::on_numista_asset_operation(const wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::request& req, wallet_rpc::COMMAND_RPC_NUMISTA_ASSET_OPERATION::response& res, epee::json_rpc::error& er, const connection_context *ctx)

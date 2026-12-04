@@ -677,6 +677,72 @@ namespace wallet_rpc
     typedef epee::misc_utils::struct_init<response_t> response;
   };
 
+  // Hardfork v2 NFT / L2 anchor / bridge-exit operations. Every JSON-RPC method below (create_collection,
+  // mint_nft, transfer_nft, burn_nft, l2_anchor_state_root, l2_bridge_exit) shares this request.
+  struct COMMAND_RPC_NFT_OPERATION
+  {
+    struct request_t
+    {
+      std::string collection_id, mint_id, name, mint_authority, owner_pubkey, to_pubkey;
+      std::string metadata_uri, attributes, state_root, prev_root, checkpoint_hash, exit_id, destination;
+      uint64_t creator_nonce, serial, max_supply, sale_price, sequence, l2_epoch, l2_slot, amount;
+      uint32_t royalty_bps;
+      bool mutable_metadata;
+      uint32_t account_index;
+      std::set<uint32_t> subaddr_indices;
+      uint32_t priority;
+      uint64_t ring_size;
+      bool do_not_relay;
+      bool get_tx_key;
+      bool get_tx_hex;
+      bool get_tx_metadata;
+
+      BEGIN_KV_SERIALIZE_MAP()
+        KV_SERIALIZE_OPT(collection_id, std::string())
+        KV_SERIALIZE_OPT(mint_id, std::string())
+        KV_SERIALIZE_OPT(name, std::string())
+        KV_SERIALIZE_OPT(mint_authority, std::string())
+        KV_SERIALIZE_OPT(owner_pubkey, std::string())
+        KV_SERIALIZE_OPT(to_pubkey, std::string())
+        KV_SERIALIZE_OPT(metadata_uri, std::string())
+        KV_SERIALIZE_OPT(attributes, std::string())
+        KV_SERIALIZE_OPT(state_root, std::string())
+        KV_SERIALIZE_OPT(prev_root, std::string())
+        KV_SERIALIZE_OPT(checkpoint_hash, std::string())
+        KV_SERIALIZE_OPT(exit_id, std::string())
+        KV_SERIALIZE_OPT(destination, std::string())
+        KV_SERIALIZE_OPT(creator_nonce, (uint64_t)0)
+        KV_SERIALIZE_OPT(serial, (uint64_t)0)
+        KV_SERIALIZE_OPT(max_supply, (uint64_t)0)
+        KV_SERIALIZE_OPT(sale_price, (uint64_t)0)
+        KV_SERIALIZE_OPT(sequence, (uint64_t)0)
+        KV_SERIALIZE_OPT(l2_epoch, (uint64_t)0)
+        KV_SERIALIZE_OPT(l2_slot, (uint64_t)0)
+        KV_SERIALIZE_OPT(amount, (uint64_t)0)
+        KV_SERIALIZE_OPT(royalty_bps, (uint32_t)0)
+        KV_SERIALIZE_OPT(mutable_metadata, false)
+        KV_SERIALIZE_OPT(account_index, (uint32_t)0)
+        KV_SERIALIZE_OPT(subaddr_indices, std::set<uint32_t>())
+        KV_SERIALIZE_OPT(priority, (uint32_t)1)
+        KV_SERIALIZE_OPT(ring_size, (uint64_t)0)
+        KV_SERIALIZE_OPT(do_not_relay, false)
+        KV_SERIALIZE_OPT(get_tx_key, false)
+        KV_SERIALIZE_OPT(get_tx_hex, false)
+        KV_SERIALIZE_OPT(get_tx_metadata, false)
+      END_KV_SERIALIZE_MAP()
+    };
+    typedef epee::misc_utils::struct_init<request_t> request;
+
+    typedef single_transfer_response response_t;
+    typedef epee::misc_utils::struct_init<response_t> response;
+  };
+  struct COMMAND_RPC_CREATE_COLLECTION: public COMMAND_RPC_NFT_OPERATION {};
+  struct COMMAND_RPC_MINT_NFT: public COMMAND_RPC_NFT_OPERATION {};
+  struct COMMAND_RPC_TRANSFER_NFT: public COMMAND_RPC_NFT_OPERATION {};
+  struct COMMAND_RPC_BURN_NFT: public COMMAND_RPC_NFT_OPERATION {};
+  struct COMMAND_RPC_L2_ANCHOR_STATE_ROOT: public COMMAND_RPC_NFT_OPERATION {};
+  struct COMMAND_RPC_L2_BRIDGE_EXIT: public COMMAND_RPC_NFT_OPERATION {};
+
   struct COMMAND_RPC_NUMISTA_ASSET_OPERATION
   {
     struct request_t

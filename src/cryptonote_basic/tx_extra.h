@@ -49,6 +49,14 @@
 #define TX_EXTRA_MERGE_MINING_TAG           0x03
 #define TX_EXTRA_TAG_ADDITIONAL_PUBKEYS     0x04
 #define TX_EXTRA_TAG_NUMISTA_ASSET          0x05
+// Hardfork v2 (HF_V2_NFT_LAYER) consensus-validated NFT tags
+#define TX_EXTRA_TAG_NFT_COLLECTION         0x06
+#define TX_EXTRA_TAG_NFT_MINT               0x07
+#define TX_EXTRA_TAG_NFT_TRANSFER           0x08
+#define TX_EXTRA_TAG_NFT_BURN               0x09
+// Hardfork v2 L2 anchoring / privacy-bridge tags
+#define TX_EXTRA_TAG_L2_STATE_ROOT          0x0A
+#define TX_EXTRA_TAG_BRIDGE_EXIT            0x0B
 #define TX_EXTRA_MYSTERIOUS_MINERGATE_TAG   0xDE
 
 #define TX_EXTRA_NONCE_PAYMENT_ID           0x00
@@ -227,11 +235,152 @@ namespace cryptonote
     END_SERIALIZE()
   };
 
+  // ---- Hardfork v2 NFT layer ------------------------------------------------
+  // Transparent (non-RingCT) account model: owners are bare ed25519-curve public keys and every
+  // operation is signed by the acting key (creator / mint authority / current owner).
+  struct tx_extra_nft_collection
+  {
+    uint8_t version = 1;
+    crypto::hash collection_id = crypto::null_hash; // = H("NumistaNFTCollectionV1" || creator || creator_nonce)
+    crypto::public_key creator_pubkey = crypto::null_pkey;
+    crypto::public_key mint_authority = crypto::null_pkey;
+    uint64_t creator_nonce = 0;
+    uint16_t royalty_bps = 0;
+    uint64_t max_supply = 0; // 0 = unlimited
+    uint8_t mutable_metadata = 0;
+    std::string name;
+    crypto::signature signature = {}; // by creator_pubkey
+
+    BEGIN_SERIALIZE()
+      FIELD(version)
+      FIELD(collection_id)
+      FIELD(creator_pubkey)
+      FIELD(mint_authority)
+      VARINT_FIELD(creator_nonce)
+      VARINT_FIELD(royalty_bps)
+      VARINT_FIELD(max_supply)
+      FIELD(mutable_metadata)
+      FIELD(name)
+      FIELD(signature)
+    END_SERIALIZE()
+  };
+
+  struct tx_extra_nft_mint
+  {
+    uint8_t version = 1;
+    crypto::hash collection_id = crypto::null_hash;
+    uint64_t serial = 0;
+    uint64_t creator_nonce = 0;
+    crypto::hash mint_id = crypto::null_hash; // = SHA-256(collection_id || serial_le64 || creator_nonce_le64)
+    crypto::public_key owner_pubkey = crypto::null_pkey;
+    std::string metadata_uri;
+    std::string attributes; // JSON: numista catalog id, metal, weight, year, grade...
+    crypto::signature signature = {}; // by the collection's mint_authority
+
+    BEGIN_SERIALIZE()
+      FIELD(version)
+      FIELD(collection_id)
+      VARINT_FIELD(serial)
+      VARINT_FIELD(creator_nonce)
+      FIELD(mint_id)
+      FIELD(owner_pubkey)
+      FIELD(metadata_uri)
+      FIELD(attributes)
+      FIELD(signature)
+    END_SERIALIZE()
+  };
+
+  struct tx_extra_nft_transfer
+  {
+    uint8_t version = 1;
+    crypto::hash mint_id = crypto::null_hash;
+    crypto::public_key from_pubkey = crypto::null_pkey; // must be the current owner
+    crypto::public_key to_pubkey = crypto::null_pkey;
+    uint64_t sale_price = 0; // atomic units; royalty = sale_price * royalty_bps / 10000, accrued to the creator
+    uint64_t sequence = 0;   // must equal the NFT's transfer count (replay / double-spend protection)
+    crypto::signature signature = {}; // by from_pubkey
+
+    BEGIN_SERIALIZE()
+      FIELD(version)
+      FIELD(mint_id)
+      FIELD(from_pubkey)
+      FIELD(to_pubkey)
+      VARINT_FIELD(sale_price)
+      VARINT_FIELD(sequence)
+      FIELD(signature)
+    END_SERIALIZE()
+  };
+
+  struct tx_extra_nft_burn
+  {
+    uint8_t version = 1;
+    crypto::hash mint_id = crypto::null_hash;
+    crypto::public_key owner_pubkey = crypto::null_pkey;
+    uint64_t sequence = 0;
+    crypto::signature signature = {}; // by owner_pubkey
+
+    BEGIN_SERIALIZE()
+      FIELD(version)
+      FIELD(mint_id)
+      FIELD(owner_pubkey)
+      VARINT_FIELD(sequence)
+      FIELD(signature)
+    END_SERIALIZE()
+  };
+
+  // L2 checkpoint commitment. Anchors form a hash chain (prev_root) signed by one authority key that is
+  // registered by the first anchor ever accepted (trust-on-first-use, then fixed).
+  struct tx_extra_l2_state_root
+  {
+    uint8_t version = 1;
+    uint64_t l2_epoch = 0;
+    uint64_t l2_slot = 0;
+    crypto::hash state_root = crypto::null_hash;
+    crypto::hash prev_root = crypto::null_hash;
+    crypto::hash checkpoint_hash = crypto::null_hash; // GPU PoW checkpoint that sealed the epoch
+    crypto::public_key authority = crypto::null_pkey;
+    crypto::signature signature = {};
+
+    BEGIN_SERIALIZE()
+      FIELD(version)
+      VARINT_FIELD(l2_epoch)
+      VARINT_FIELD(l2_slot)
+      FIELD(state_root)
+      FIELD(prev_root)
+      FIELD(checkpoint_hash)
+      FIELD(authority)
+      FIELD(signature)
+    END_SERIALIZE()
+  };
+
+  // Marks an L2->L1 withdrawal as settled. Carried by the same (RingCT) tx that pays the user, so an
+  // exit_id can be paid out at most once.
+  struct tx_extra_bridge_exit
+  {
+    uint8_t version = 1;
+    crypto::hash exit_id = crypto::null_hash;
+    uint64_t l2_epoch = 0;   // anchored epoch that contains the L2 burn
+    uint64_t amount = 0;
+    crypto::hash dest_hash = crypto::null_hash; // cn_fast_hash of the L1 destination address string
+    crypto::public_key authority = crypto::null_pkey;
+    crypto::signature signature = {};
+
+    BEGIN_SERIALIZE()
+      FIELD(version)
+      FIELD(exit_id)
+      VARINT_FIELD(l2_epoch)
+      VARINT_FIELD(amount)
+      FIELD(dest_hash)
+      FIELD(authority)
+      FIELD(signature)
+    END_SERIALIZE()
+  };
+
   // tx_extra_field format, except tx_extra_padding and tx_extra_pub_key:
   //   varint tag;
   //   varint size;
   //   varint data[];
-  typedef boost::variant<tx_extra_padding, tx_extra_pub_key, tx_extra_nonce, tx_extra_merge_mining_tag, tx_extra_additional_pub_keys, tx_extra_numista_asset, tx_extra_mysterious_minergate> tx_extra_field;
+  typedef boost::variant<tx_extra_padding, tx_extra_pub_key, tx_extra_nonce, tx_extra_merge_mining_tag, tx_extra_additional_pub_keys, tx_extra_numista_asset, tx_extra_nft_collection, tx_extra_nft_mint, tx_extra_nft_transfer, tx_extra_nft_burn, tx_extra_l2_state_root, tx_extra_bridge_exit, tx_extra_mysterious_minergate> tx_extra_field;
 }
 
 VARIANT_TAG(binary_archive, cryptonote::tx_extra_padding, TX_EXTRA_TAG_PADDING);
@@ -240,4 +389,10 @@ VARIANT_TAG(binary_archive, cryptonote::tx_extra_nonce, TX_EXTRA_NONCE);
 VARIANT_TAG(binary_archive, cryptonote::tx_extra_merge_mining_tag, TX_EXTRA_MERGE_MINING_TAG);
 VARIANT_TAG(binary_archive, cryptonote::tx_extra_additional_pub_keys, TX_EXTRA_TAG_ADDITIONAL_PUBKEYS);
 VARIANT_TAG(binary_archive, cryptonote::tx_extra_numista_asset, TX_EXTRA_TAG_NUMISTA_ASSET);
+VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_collection, TX_EXTRA_TAG_NFT_COLLECTION);
+VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_mint, TX_EXTRA_TAG_NFT_MINT);
+VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_transfer, TX_EXTRA_TAG_NFT_TRANSFER);
+VARIANT_TAG(binary_archive, cryptonote::tx_extra_nft_burn, TX_EXTRA_TAG_NFT_BURN);
+VARIANT_TAG(binary_archive, cryptonote::tx_extra_l2_state_root, TX_EXTRA_TAG_L2_STATE_ROOT);
+VARIANT_TAG(binary_archive, cryptonote::tx_extra_bridge_exit, TX_EXTRA_TAG_BRIDGE_EXIT);
 VARIANT_TAG(binary_archive, cryptonote::tx_extra_mysterious_minergate, TX_EXTRA_MYSTERIOUS_MINERGATE_TAG);
