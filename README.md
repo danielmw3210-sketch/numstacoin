@@ -117,6 +117,22 @@ Back up the existing database and verify both nodes agree on height and tip
 before production use. Mainnet operation and game-backend deployment still
 require end-to-end validation.
 
+### Experimental L2 and Hardfork v2 status
+
+The Solana-style L2 runtime, isolated testnet launcher, and Hardfork v2
+testnet work are on the `exp/solana-l2-privacy-bridge` branch; they are not
+included in this `main` branch or its releases. On that branch,
+`node server/l2-solana/test-solana-l2.mjs` passed 13 test groups locally.
+This is prototype verification, not a production-readiness guarantee.
+
+The L2 Stratum service is **not compatible with KawPow/Ethash GPU miners**:
+`server/l2-solana/pow.js` currently validates a placeholder SHA-256d algorithm
+(`kawpow-lite/sha256d`). The GPU-work terminology and Stratum endpoint do not
+mean that real GPU mining has been implemented. The branch's
+`HF_V2_NFT_LAYER_TESTNET_HEIGHT=1` build setting is for an isolated testnet
+build only; a full C++ build, daemon run, and release workflow have not been
+verified here.
+
 For current Numista RPC connectivity and the implemented endpoint
 list, see the [game developer guide](gamedev.md).
 
