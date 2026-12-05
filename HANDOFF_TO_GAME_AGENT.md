@@ -1,6 +1,10 @@
 # Worldtycoon Game-Agent Handoff: Numista L1 + Solana-Style L2
 
-This handoff describes the experimental stack on `exp/solana-l2-privacy-bridge`. It provides a backend adapter and a standalone optional panel; it does **not** implement or replace Worldtycoon's gameplay rules or existing screens. Worldtycoon owns those rules and passes deterministic state patches to the L2 game API.
+This handoff descriFind the exact code that prints "testing the seeldtrt network" (or runs the startup network check) and inspect why it hangs silently with no further output. Fix the root cause so the Windows build works cleanly in testnet/mock-L1 mode:
+1. Ensure the startup check uses a valid testnet/mock-L1 endpoint (never mainnet) and starts or connects to the mock L1 properly.
+2. Add an explicit connection timeout and clear error logging (including the target RPC URL and failure reason) so it never hangs silently.
+3. Run the test suite (npm test and npm run l2:test) to verify the fix, commit and push the change, and rebuild the testnet-only release artifacts.
+bes the experimental stac k on `exp/solana-l2-privacy-bridge`. It provides a backend adapter and a standalone optional panel; it does **not** implement or replace Worldtycoon's gameplay rules or existing screens. Worldtycoon owns those rules and passes deterministic state patches to the L2 game API.
 
 ## 1. Start the isolated testnet
 

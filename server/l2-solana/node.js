@@ -37,6 +37,7 @@ export async function createNode(overrides = {}, { keysFile = null, vaultKey = n
       ? new RpcL1Client({ daemonUrl: cfg.l1RpcUrl, walletUrl: cfg.l1WalletRpcUrl })
       : new MockL1({ authority: keys.bridge.address });
   }
+  cfg.l1Mode = l1 instanceof MockL1 ? 'mock' : 'rpc';
   const consensus = new HybridConsensus({ runtime, l1, cfg });
   const stratum = new StratumServer({ consensus, cfg });
   const bridge = new Bridge({ runtime, consensus, l1, authorityKeypair: keys.bridge, cfg });

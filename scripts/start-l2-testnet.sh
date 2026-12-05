@@ -65,16 +65,15 @@ start_process() {
   echo "Started $name (pid $pid); log: $logfile"
 }
 
-MONEROD="$(find_binary monerod "${NUMISTAD_BIN:-${MONEROD_BIN:-}}")"
-start_process monerod "$MONEROD" \
-  --testnet --non-interactive --no-igd \
-  --data-dir "$L1_DIR" --log-file "$RUN_DIR/monerod.log" \
-  --p2p-bind-ip 127.0.0.1 --p2p-bind-port "$L1_P2P_PORT" \
-  --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$L1_RPC_PORT"
-
 # Wallet RPC uses a dedicated testnet wallet only. It is optional because it needs a
 # pre-created test wallet; no production wallet is generated, opened, or modified here.
 if [[ -n "${NUMISTA_WALLET_RPC_BIN:-}" || -n "${NUMISTA_TESTNET_WALLET_FILE:-}" ]]; then
+  MONEROD="$(find_binary monerod "${NUMISTAD_BIN:-${MONEROD_BIN:-}}")"
+  start_process monerod "$MONEROD" \
+    --testnet --non-interactive --no-igd \
+    --data-dir "$L1_DIR" --log-file "$RUN_DIR/monerod.log" \
+    --p2p-bind-ip 127.0.0.1 --p2p-bind-port "$L1_P2P_PORT" \
+    --rpc-bind-ip 127.0.0.1 --rpc-bind-port "$L1_RPC_PORT"
   [[ -n "${NUMISTA_WALLET_RPC_BIN:-}" && -x "$NUMISTA_WALLET_RPC_BIN" ]] || {
     echo "Set NUMISTA_WALLET_RPC_BIN to an executable monero-wallet-rpc." >&2; exit 1;
   }
@@ -88,8 +87,8 @@ if [[ -n "${NUMISTA_WALLET_RPC_BIN:-}" || -n "${NUMISTA_TESTNET_WALLET_FILE:-}" 
     --disable-rpc-login --trusted-daemon --log-file "$RUN_DIR/wallet-rpc-daemon.log"
   export L1_MODE=rpc
 else
-  echo "Wallet RPC not started: provide NUMISTA_WALLET_RPC_BIN and NUMISTA_TESTNET_WALLET_FILE to enable real bridge RPC."
   export L1_MODE=mock
+  echo "Starting L2 with in-process MockL1; no daemon or wallet RPC endpoint is used."
 fi
 
 export NUMISTACOIN_TESTNET_DIR="$DATA_DIR"
@@ -110,8 +109,9 @@ start_process l2-node env \
   node "$ROOT/server/l2-solana/server.js"
 
 echo "Waiting for L1 and L2 RPC health checks..."
+HEALTH_LOG="$RUN_DIR/startup-health.log"
 for attempt in $(seq 1 40); do
-  if node "$ROOT/scripts/check-l2-testnet.mjs" --quick >/dev/null 2>&1; then
+  if node "$ROOT/scripts/check-l2-testnet.mjs" --quick >"$HEALTH_LOG" 2>&1; then
     echo "Experimental testnet ready."
     echo "  L1 P2P:       127.0.0.1:$L1_P2P_PORT"
     echo "  L1 RPC:       http://127.0.0.1:$L1_RPC_PORT/json_rpc"
@@ -123,5 +123,7 @@ for attempt in $(seq 1 40); do
   fi
   sleep 1
 done
-echo "Startup health check failed. Logs are in $RUN_DIR; stop only these services with scripts/stop-l2-testnet.sh." >&2
+echo "Startup health check failed after 40 attempts. Last check output:" >&2
+if [[ -f "$HEALTH_LOG" ]]; then cat "$HEALTH_LOG" >&2; fi
+echo "Service logs are in $RUN_DIR; stop only these services with scripts/stop-l2-testnet.sh." >&2
 exit 1

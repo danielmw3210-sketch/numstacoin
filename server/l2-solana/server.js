@@ -17,4 +17,4 @@ node.consensus.on('anchored', (a) => console.log(`[anchor] epoch ${a.epoch} root
 node.consensus.on('error', (e) => console.error('[consensus]', e.message));
 console.log(`L2 slots every ${node.cfg.slotMs}ms | RPC http://${node.cfg.host}:${node.rpc.port} | stratum+tcp://0.0.0.0:${node.stratum.port}`);
 console.log(`admin (earns ${node.cfg.adminBlockReward} atomic L2-NUM/block): ${node.keys.admin.address}`);
-console.log(`L1 mode: ${process.env.L1_MODE === 'rpc' ? 'daemon ' + node.cfg.l1RpcUrl : 'in-process mock'}`);
+console.log(`L1 mode: ${node.cfg.l1Mode === 'rpc' ? 'testnet daemon ' + node.cfg.l1RpcUrl : 'in-process MockL1'}`);

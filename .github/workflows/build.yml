@@ -2,6 +2,10 @@ name: ci/gh-actions/cli
 
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'v*-hf-testnet'
     paths-ignore:
       - 'docs/**'
       - '**/README.md'
@@ -313,3 +317,140 @@ jobs:
         with:
           name: ${{ env.OUTPUT }}
           path: ${{ env.OUTPUT }}
+
+  l2-verify:
+    name: 'Layer-2 runtime (Node 22)'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: check testnet launcher scripts
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          node --check scripts/check-l2-testnet.mjs
+      - name: verify Layer-2 runtime
+        run: node server/l2-solana/test-solana-l2.mjs
+      - name: stage Layer-2 bundle
+        run: |
+          mkdir -p l2-bundle/server
+          cp -R server/l2-solana l2-bundle/server/
+          cp -R scripts docs l2-bundle/
+          cp HANDOFF_TO_GAME_AGENT.md README.md l2-bundle/
+          rm -rf l2-bundle/server/l2-solana/node_modules
+      - name: upload Layer-2 bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: numstacoin-solana-l2-bundle
+          path: l2-bundle/
+          if-no-files-found: error
+
+  build-hf-v2-linux:
+    name: 'Hardfork v2 testnet binaries (Linux)'
+    runs-on: ubuntu-latest
+    needs: l2-verify
+    container:
+      image: ubuntu:22.04
+      env:
+        DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: set apt conf
+        run: ${{env.APT_SET_CONF}}
+      - name: install dependencies
+        run: |
+          apt update
+          ${{env.APT_INSTALL_LINUX}}
+      - name: install rust
+        run: ${{env.INSTALL_RUST}}
+      - name: configure git
+        run: git config --global --add safe.directory '*'
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/set-make-job-count
+      - name: build testnet daemon with Hardfork v2 active at block 1
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{env.MAKE_JOB_COUNT}}
+        run: |
+          cmake -S . -B build -D ARCH="default" -D BUILD_TESTS=OFF -D CMAKE_BUILD_TYPE=Release \
+            -D CMAKE_C_FLAGS="-DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1" \
+            -D CMAKE_CXX_FLAGS="-DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1"
+          cmake --build build --target all
+      - name: stage binaries
+        run: |
+          mkdir -p hf-v2-binaries
+          cp build/bin/monerod* build/bin/monero-wallet-rpc* build/bin/monero-wallet-cli* build/bin/monero-blockchain-* hf-v2-binaries/
+          cp docs/hardfork-v2-l1-protocol.patch hf-v2-binaries/
+      - name: upload Hardfork v2 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: numstacoin-hf-v2-binaries-${{ runner.os }}
+          path: hf-v2-binaries/
+          if-no-files-found: error
+
+  build-hf-v2-windows:
+    name: 'Hardfork v2 testnet binaries (Windows)'
+    runs-on: windows-latest
+    needs: l2-verify
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ucrt64
+          update: true
+          cache: false
+          pacboy: toolchain:p cmake:p ccache:p boost:p openssl:p zeromq:p libsodium:p hidapi:p protobuf:p libusb:p unbound:p rust:p git:p
+      - uses: ./.github/actions/set-make-job-count
+      - name: build testnet daemon with Hardfork v2 active at block 1
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{env.MAKE_JOB_COUNT}}
+        run: |
+          cmake -S . -B build -D ARCH="default" -D BUILD_TESTS=OFF -D CMAKE_BUILD_TYPE=Release \
+            -D CMAKE_C_FLAGS="-DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1" \
+            -D CMAKE_CXX_FLAGS="-DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1"
+          cmake --build build --target all
+      - name: stage binaries
+        run: |
+          mkdir -p hf-v2-binaries
+          cp build/bin/monerod* build/bin/monero-wallet-rpc* build/bin/monero-wallet-cli* build/bin/monero-blockchain-* hf-v2-binaries/
+          cp docs/hardfork-v2-l1-protocol.patch hf-v2-binaries/
+          for exe in hf-v2-binaries/*.exe; do
+            ldd "$exe" | awk '/ucrt64/ {print $3}' | xargs -r -I{} cp -n {} hf-v2-binaries/
+          done
+      - name: upload Hardfork v2 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: numstacoin-hf-v2-binaries-${{ runner.os }}
+          path: hf-v2-binaries/
+          if-no-files-found: error
+
+  publish-prerelease:
+    name: 'Publish pre-release'
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [l2-verify, build-hf-v2-linux, build-hf-v2-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: archive
+        run: |
+          cd artifacts
+          tar -czf "../numstacoin-hf-v2-binaries-Linux.tar.gz" -C numstacoin-hf-v2-binaries-Linux .
+          (cd numstacoin-hf-v2-binaries-Windows && zip -qr "../../numstacoin-hf-v2-binaries-Windows.zip" .)
+          tar -czf "../numstacoin-solana-l2-bundle.tar.gz" -C numstacoin-solana-l2-bundle .
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          files: |
+            numstacoin-hf-v2-binaries-Linux.tar.gz
+            numstacoin-hf-v2-binaries-Windows.zip
+            numstacoin-solana-l2-bundle.tar.gz

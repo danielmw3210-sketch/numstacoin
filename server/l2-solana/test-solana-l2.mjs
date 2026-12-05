@@ -1,8 +1,10 @@
 // End-to-end test for the experimental Solana-style L2 (no live ports: ephemeral ports, in-memory DBs, mock L1).
 //   node server/l2-solana/test-solana-l2.mjs
 import net from 'node:net';
+import http from 'node:http';
 import assert from 'node:assert/strict';
 import { createNode } from './node.js';
+import { RpcL1Client } from './l1.js';
 import { generateKeypair, keypairFromSecret, sign, verifyMerkleProof, sha256hex } from './crypto.js';
 import { Runtime, PROGRAMS, NATIVE } from './runtime.js';
 import { buildTx, ix } from './tx.js';
@@ -342,6 +344,7 @@ let epoch0;
   assert.equal((await rpcCall('getVoteAccounts')).current.length, 2);
   assert.equal(await rpcCall('getHealth'), 'ok');
   const status = await api('/api/l2/status');
+  assert.equal(status.l1Mode, 'mock', 'test node uses its in-process MockL1');
   assert.equal(status.rewardSplitBps.pos, 5000);
   assert.equal(status.rewardSplitBps.pow, 5000);
 
@@ -356,6 +359,27 @@ let epoch0;
   });
   assert.match(frames, /101 Switching Protocols/);
   ok('Solana-style JSON-RPC and WebSocket slot notifications');
+}
+
+// ---------- 8. RPC timeout reports the endpoint and failure reason ----------
+{
+  const stalledRpc = http.createServer();
+  await new Promise((resolve, reject) => {
+    stalledRpc.once('error', reject);
+    stalledRpc.listen(0, '127.0.0.1', resolve);
+  });
+  const url = `http://127.0.0.1:${stalledRpc.address().port}/json_rpc`;
+  try {
+    const client = new RpcL1Client({ daemonUrl: url, walletUrl: url, timeoutMs: 75 });
+    await assert.rejects(client.getHeight(), (error) => {
+      assert.ok(error.message.includes(url), 'timeout includes the target RPC URL');
+      assert.match(error.message, /timed out after 75 ms/);
+      return true;
+    });
+    ok('L1 RPC timeout is bounded and reports URL plus failure reason');
+  } finally {
+    await new Promise((resolve) => stalledRpc.close(resolve));
+  }
 }
 
 consensus.stop();

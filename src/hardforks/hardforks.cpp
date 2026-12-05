@@ -78,6 +78,18 @@ const hardfork_t mainnet_hard_forks[] = {
 const size_t num_mainnet_hard_forks = sizeof(mainnet_hard_forks) / sizeof(mainnet_hard_forks[0]);
 const uint64_t mainnet_hard_fork_version_1_till = 1009826;
 
+#if HF_V2_NFT_LAYER_TESTNET_HEIGHT < 1
+#error "HF_V2_NFT_LAYER_TESTNET_HEIGHT must be >= 1"
+#endif
+
+#if HF_V2_NFT_LAYER_TESTNET_HEIGHT <= 1983520 + 720
+// Isolated local testnet build (e.g. -DHF_V2_NFT_LAYER_TESTNET_HEIGHT=1): the legacy forks are skipped so that
+// Hardfork v2 (v18) is a valid, strictly increasing entry and activates at the requested height.
+const hardfork_t testnet_hard_forks[] = {
+  { 1, 0, 0, 1341378000 },
+  { 18, HF_V2_NFT_LAYER_TESTNET_HEIGHT, 0, 1795085412 },
+};
+#else
 const hardfork_t testnet_hard_forks[] = {
   // version 1 from the start of the blockchain
   { 1, 1, 0, 1341378000 },
@@ -104,8 +116,13 @@ const hardfork_t testnet_hard_forks[] = {
   { 17, HF_V2_NFT_LAYER_TESTNET_HEIGHT - 720, 0, 1795085411 },
   { 18, HF_V2_NFT_LAYER_TESTNET_HEIGHT, 0, 1795085412 },
 };
+#endif
 const size_t num_testnet_hard_forks = sizeof(testnet_hard_forks) / sizeof(testnet_hard_forks[0]);
+#if HF_V2_NFT_LAYER_TESTNET_HEIGHT <= 1983520 + 720
+const uint64_t testnet_hard_fork_version_1_till = 0;
+#else
 const uint64_t testnet_hard_fork_version_1_till = 624633;
+#endif
 
 const hardfork_t stagenet_hard_forks[] = {
   // version 1 from the start of the blockchain

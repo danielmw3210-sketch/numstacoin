@@ -86,14 +86,31 @@ export class MockL1 {
 }
 
 export class RpcL1Client {
-  constructor({ daemonUrl, walletUrl, vaultPubkey }) { Object.assign(this, { daemonUrl, walletUrl, vaultPubkey }); }
+  constructor({ daemonUrl, walletUrl, vaultPubkey, timeoutMs = 3000 }) {
+    Object.assign(this, { daemonUrl, walletUrl, vaultPubkey, timeoutMs });
+  }
   async #call(url, method, params = {}) {
-    const res = await fetch(url, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: '0', method, params }),
-    });
-    const j = await res.json();
-    if (j.error) throw new L1Error(`${method}: ${j.error.message}`);
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: '0', method, params }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      const reason = error.name === 'TimeoutError'
+        ? `timed out after ${this.timeoutMs} ms`
+        : error.message;
+      throw new L1Error(`${method} failed at ${url}: ${reason}`, { cause: error });
+    }
+    if (!res.ok) throw new L1Error(`${method} failed at ${url}: HTTP ${res.status}`);
+    let j;
+    try {
+      j = await res.json();
+    } catch (error) {
+      throw new L1Error(`${method} failed at ${url}: invalid JSON response (${error.message})`, { cause: error });
+    }
+    if (j.error) throw new L1Error(`${method} failed at ${url}: ${j.error.message}`);
     return j.result;
   }
   async getHeight() { return (await this.#call(this.daemonUrl, 'get_block_count')).count; }
