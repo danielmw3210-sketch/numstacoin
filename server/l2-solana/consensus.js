@@ -8,7 +8,7 @@
 //   anchor -> the finalized root is committed to L1 (tx_extra L2_STATE_ROOT)
 import { EventEmitter } from 'node:events';
 import { sha256, sha256hex, verify, isAddress } from './crypto.js';
-import { checkShare, POW_ALGO } from './pow.js';
+import { checkShare, kawpowSeedHash, meetsDifficulty, POW_ALGO, targetBits, targetHex } from './pow.js';
 
 const ZERO_ROOT = '0'.repeat(64);
 
@@ -67,7 +67,7 @@ export class HybridConsensus extends EventEmitter {
     const header = sha256(`numL2-checkpoint`, block.stateRoot, String(epoch), this.cp.lastCheckpointHash).toString('hex');
     this.cp.queue.push({
       epoch, slot: block.slot, stateRoot: block.stateRoot, header, status: 'sealing',
-      shares: {}, attestations: {}, sealedBy: null, powHash: null, feePool: this.rt.feePool().toString(),
+      shares: {}, attestations: {}, sealedBy: null, powHash: null, mixHash: null, feePool: this.rt.feePool().toString(),
     });
     this.rt.setFeePool(0n);
     this.#save();
@@ -81,29 +81,36 @@ export class HybridConsensus extends EventEmitter {
     const c = this.cp.queue.find((x) => x.status === 'sealing');
     if (!c) return null;
     return {
-      jobId: `${c.epoch}:${c.header.slice(0, 8)}`, epoch: c.epoch, header: c.header, algo: POW_ALGO,
+      jobId: `${c.epoch}:${c.header.slice(0, 8)}`, epoch: c.epoch, height: c.slot, header: c.header,
+      seedHash: kawpowSeedHash(c.slot).toString('hex'), algo: POW_ALGO,
       shareDifficulty: this.cfg.powShareDifficulty.toString(), sealDifficulty: this.cfg.powSealDifficulty.toString(),
+      shareTarget: targetHex(this.cfg.powShareDifficulty), sealTarget: targetHex(this.cfg.powSealDifficulty),
+      bits: targetBits(this.cfg.powSealDifficulty),
     };
   }
 
   /** Stratum share submission. Returns { accepted, sealed }. */
-  submitShare({ jobId, nonce, prover }) {
+  submitShare({ jobId, nonce, headerHash, mixHash, prover }) {
     if (!isAddress(prover)) return { accepted: false, error: 'bad prover address' };
     const c = this.cp.queue.find((x) => x.status === 'sealing' && `${x.epoch}:${x.header.slice(0, 8)}` === jobId);
     if (!c) return { accepted: false, error: 'stale job' };
-    const dupKey = `${jobId}:${nonce.toLowerCase()}`;
+    if (String(headerHash).replace(/^0x/i, '').toLowerCase() !== c.header) {
+      return { accepted: false, error: 'header hash does not match job' };
+    }
+    const normalizedNonce = String(nonce).replace(/^0x/i, '').toLowerCase();
+    const dupKey = `${jobId}:${normalizedNonce}`;
     if (this.shareSeen.has(dupKey)) return { accepted: false, error: 'duplicate share' };
-    const share = checkShare(c.header, nonce, this.cfg.powShareDifficulty);
-    if (!share.valid) return { accepted: false, error: 'low difficulty share' };
+    const share = checkShare(c.header, normalizedNonce, mixHash, c.slot, this.cfg.powShareDifficulty);
+    if (!share.valid) return { accepted: false, error: share.error || 'low difficulty share' };
     this.shareSeen.add(dupKey);
     c.shares[prover] = (c.shares[prover] ?? 0) + 1;
-    const seal = checkShare(c.header, nonce, this.cfg.powSealDifficulty);
     let sealed = false;
-    if (seal.valid) {
+    if (meetsDifficulty(Buffer.from(share.hash, 'hex'), this.cfg.powSealDifficulty)) {
       c.status = 'sealed';
       c.sealedBy = prover;
-      c.powHash = seal.hash;
-      c.nonce = nonce;
+      c.powHash = share.hash;
+      c.mixHash = share.mixHash;
+      c.nonce = normalizedNonce;
       sealed = true;
     }
     this.#save();

@@ -12,9 +12,11 @@ latest operational gates.
 > **Deployment status:** The Layer-2 runtime, two-way bridge, and Hardfork v2
 > work described here are experimental on `exp/solana-l2-privacy-bridge`.
 > Hardfork v2 is configured for testnet/stagenet, not activated on the
-> production profile. The L2 GPU proof-of-work is a SHA-256d prototype, not
-> production KawPow. Do not treat either layer as production-ready on the basis
-> of the implementation or test suite alone.
+> production profile. The L2 now verifies real KawPow shares and exposes
+> KawPow-compatible Stratum jobs for external GPU miners, but physical GPU
+> miner compatibility and production operation have not been verified. Do not
+> treat either layer as production-ready on the basis of the implementation or
+> test suite alone.
 
 ## Architecture at a glance
 
@@ -179,11 +181,13 @@ dependency-free Node.js prototype using the built-in SQLite API (Node.js
   checkpoints can finalize on proof-of-work alone.
 - **Checkpoint provers:** The JSON-lines Stratum endpoint is
   `stratum+tcp://0.0.0.0:3335`. It accepts `mining.subscribe`,
-  `mining.authorize`, and `mining.submit`. The current `pow.js` uses
-  placeholder SHA-256d (`kawpow-lite/sha256d`), not KawPow; it is not
-  compatible with production GPU miners. Checkpoint rewards and
-  Proof-of-GPU-Work NFT drops are prototype behavior, not a production mining
-  promise.
+  `mining.authorize`, and KawPow `mining.submit` messages. A pinned native
+  verifier recomputes KawPow light-cache work and checks the miner's mix hash;
+  the GPU hashing itself is performed by an external miner. The native
+  `node-powhash` verifier currently supports Linux and macOS, and needs a C++
+  build toolchain. Reference vectors and Stratum share verification are tested,
+  but physical GPU miner compatibility is not yet verified. Checkpoint rewards
+  and Proof-of-GPU-Work NFT drops remain prototype behavior.
 - **Rewards:** By default, the genesis/admin treasury receives **10 L2-NUM per
   produced slot** as unbacked emission. Checkpoint fees are split 50/50 between
   PoS and PoW by default; the checkpoint sealer also receives a configured
@@ -284,11 +288,20 @@ delimited JSON. Subscribe with
 `{"id":1,"method":"mining.subscribe","params":["agent/1.0"]}` and authorize
 with `{"id":2,"method":"mining.authorize","params":["numL2_<address>.worker","x"]}`.
 The server returns the subscribe result
-`[[["mining.notify","numl2"]],"extranonce",8]`, replies `result:true` on
-successful authorization, and sends `mining.set_target` and
-`mining.notify` (`[jobId,header,epoch,sealDifficulty,algo]`) events. Submit
-shares with `mining.submit` and `[worker,jobId,nonceHex]`. The proof algorithm
-is prototype SHA-256d, not production KawPow. See
+`[[["mining.notify","numl2"]],"<extranonce1>",8]`, replies `result:true` on
+successful authorization, and sends `mining.set_target` with a 32-byte target
+followed by KawPow `mining.notify` parameters
+`[jobId,headerHash,seedHash,target,cleanJobs,height,bits]`. Submit shares as
+`[worker,jobId,nonce,headerHash,mixHash]`; the server recomputes the light-cache
+result at the advertised height and rejects invalid mix hashes or low-difficulty
+shares. External GPU miners do the actual DAG hashing. Install the pinned
+verifier before starting the node:
+
+```sh
+npm ci --prefix server/l2-solana
+```
+
+See
 [`HANDOFF_TO_GAME_AGENT.md`](HANDOFF_TO_GAME_AGENT.md) for complete copy/paste
 examples and all wire/response fields.
 
@@ -334,6 +347,7 @@ wallet RPC and an existing disposable testnet wallet. Then start, check, test,
 and stop the isolated testnet:
 
 ```sh
+npm ci --prefix server/l2-solana
 scripts/start-l2-testnet.sh
 node scripts/check-l2-testnet.mjs
 node server/l2-solana/test-solana-l2.mjs
@@ -342,7 +356,7 @@ scripts/stop-l2-testnet.sh
 
 The E2E script uses in-memory SQLite databases, ephemeral test ports, and a
 `MockL1`; it does not exercise a live production network. The current source
-contains **12 named success groups**. The health check talks to the
+contains **14 named success groups**. The health check talks to the
 testnet services and checks readiness/backing arithmetic; it does not create a
 deposit, burn, exit, or L1 payout. Keep the generated testnet wallet password
 and keys private.
@@ -359,7 +373,7 @@ and keys private.
 - Solana-style L2 runtime with transparent accounts, native programs, and
   ~1-second slots.
 - Prototype hybrid PoS/checkpoint-PoW consensus and two-way bridge flows.
-- Isolated testnet launcher, health check, and 12 named E2E success groups.
+- Isolated testnet launcher, health check, and 14 named E2E success groups.
 
 Implemented code is not equivalent to a production activation or operational
 readiness sign-off. The operator runbook currently documents unresolved
@@ -369,8 +383,8 @@ production validation gates.
 
 - Full C++ Hardfork v2 activation and validation on the Numista production
   network.
-- Production KawPow GPU prover integration (the current L2 PoW is SHA-256d
-  prototype code).
+- Physical GPU-miner compatibility tests, production mining economics, and
+  operational hardening for the KawPow prover service.
 - Production-grade bridge and validator/prover security review and operations.
 - Public L2 mainnet launch.
 

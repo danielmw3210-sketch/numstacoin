@@ -1,11 +1,12 @@
 // GPU prover Stratum endpoint (JSON-lines over TCP), stratum+tcp://0.0.0.0:3335.
 //   -> {"id":1,"method":"mining.subscribe","params":["agent/1.0"]}
 //   -> {"id":2,"method":"mining.authorize","params":["numL2_<addr>.rig1","x"]}
-//   <- {"method":"mining.set_target","params":[shareDifficulty]}
-//   <- {"method":"mining.notify","params":[jobId, header, epoch, sealDifficulty, algo]}
-//   -> {"id":3,"method":"mining.submit","params":["numL2_<addr>.rig1", jobId, nonceHex]}
-// The PoW is the placeholder in pow.js; the wire protocol is what a KawPow pool front-end would reuse.
+//   <- {"method":"mining.set_target","params":[shareTarget]}
+//   <- {"method":"mining.notify","params":[jobId, header, seed, shareTarget, clean, height, bits]}
+//   -> {"id":3,"method":"mining.submit","params":["numL2_<addr>.rig1", jobId, nonce, header, mixHash]}
+// The server verifies submitted KawPow mix hashes; external miners perform GPU hashing.
 import net from 'node:net';
+import { randomBytes } from 'node:crypto';
 import { isAddress } from './crypto.js';
 
 export class StratumServer {
@@ -27,8 +28,11 @@ export class StratumServer {
 
   #send(client, msg) { if (!client.sock.destroyed) client.sock.write(JSON.stringify(msg) + '\n'); }
   #notify(client, job) {
-    this.#send(client, { id: null, method: 'mining.set_target', params: [job.shareDifficulty] });
-    this.#send(client, { id: null, method: 'mining.notify', params: [job.jobId, job.header, job.epoch, job.sealDifficulty, job.algo] });
+    this.#send(client, { id: null, method: 'mining.set_target', params: [job.shareTarget] });
+    this.#send(client, {
+      id: null, method: 'mining.notify',
+      params: [job.jobId, job.header, job.seedHash, job.shareTarget, true, job.height, job.bits],
+    });
   }
   broadcastJob(job) { if (job) for (const c of this.clients) if (c.address) this.#notify(c, job); }
 
@@ -67,13 +71,16 @@ export class StratumServer {
     try { m = JSON.parse(line); } catch { return this.#send(client, { id: null, result: null, error: [20, 'bad json'] }); }
     const reply = (result, error = null) => this.#send(client, { id: m.id ?? null, result, error });
     switch (m.method) {
-      case 'mining.subscribe': return reply([[['mining.notify', 'numl2']], 'extranonce', 8]);
+      case 'mining.subscribe':
+        client.extranonce = randomBytes(4).toString('hex');
+        return reply([[['mining.notify', 'numl2']], client.extranonce, 8]);
       case 'mining.authorize': {
         const [user] = m.params ?? [];
         const [addr, worker = 'default'] = String(user).split('.');
         if (!isAddress(addr)) return reply(false, [24, 'worker must be numL2_<address>[.worker]']);
         client.address = addr;
         client.worker = worker;
+        client.username = String(user);
         this.#stat(addr, worker);
         reply(true);
         const job = this.consensus.currentJob();
@@ -82,8 +89,14 @@ export class StratumServer {
       }
       case 'mining.submit': {
         if (!client.address) return reply(false, [24, 'unauthorized']);
-        const [, jobId, nonce] = m.params ?? [];
-        const r = this.consensus.submitShare({ jobId, nonce: String(nonce), prover: client.address });
+        const [username, jobId, nonce, headerHash, mixHash] = m.params ?? [];
+        if (username !== client.username) return reply(false, [24, 'worker does not match authorization']);
+        if (![jobId, nonce, headerHash, mixHash].every((value) => typeof value === 'string')) {
+          return reply(false, [20, 'KawPow submit requires worker, job id, nonce, header hash, and mix hash']);
+        }
+        const r = this.consensus.submitShare({
+          jobId, nonce, headerHash, mixHash, prover: client.address,
+        });
         const s = this.#stat(client.address, client.worker);
         if (r.accepted) { s.accepted += 1; if (r.sealed) s.sealed += 1; } else s.rejected += 1;
         return reply(r.accepted, r.accepted ? null : [23, r.error]);

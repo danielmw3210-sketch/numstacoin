@@ -326,6 +326,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: install KawPow verifier
+        run: |
+          npm install --global npm@11
+          npm ci --prefix server/l2-solana
       - name: check testnet launcher scripts
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done

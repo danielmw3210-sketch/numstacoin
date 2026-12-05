@@ -3,16 +3,21 @@
 import net from 'node:net';
 import http from 'node:http';
 import assert from 'node:assert/strict';
+import powhash from 'node-powhash';
 import { createNode } from './node.js';
 import { RpcL1Client } from './l1.js';
 import { generateKeypair, keypairFromSecret, sign, verifyMerkleProof, sha256hex } from './crypto.js';
 import { Runtime, PROGRAMS, NATIVE } from './runtime.js';
 import { buildTx, ix } from './tx.js';
-import { meetsDifficulty, powHash } from './pow.js';
+import {
+  kawpowSeedHash, kawpowWork, meetsDifficulty, POW_ALGO, targetHex
+} from './pow.js';
 import { attestationMessage } from './consensus.js';
 import { u64le } from './crypto.js';
 
 const NUM = 10n ** 12n;
+const POW_SHARE_DIFFICULTY = 4n;
+const POW_SEAL_DIFFICULTY = 32n;
 let passed = 0;
 const ok = (name) => { passed += 1; console.log(`  ok  ${name}`); };
 const until = async (fn, ms = 20000, what = 'condition') => {
@@ -29,7 +34,7 @@ const node = await createNode({
   rpcPort: 0, stratumPort: 0, host: '127.0.0.1', stratumHost: '127.0.0.1',
   dbPath: ':memory:', gameDbPath: ':memory:',
   slotMs: 100, slotsPerEpoch: 8, minValidatorStake: 1n * NUM, unstakeCooldownEpochs: 2,
-  powShareDifficulty: 4n, powSealDifficulty: 32n, bridgeConfirmations: 2, faucet: false,
+  powShareDifficulty: POW_SHARE_DIFFICULTY, powSealDifficulty: POW_SEAL_DIFFICULTY, bridgeConfirmations: 2, faucet: false,
 }, { serveUi: false });
 const { runtime: rt, l1, rpc, bridge, consensus, stratum } = node;
 const base = `http://127.0.0.1:${rpc.port}`;
@@ -199,11 +204,29 @@ let l1NftMint;
 }
 
 // ---------- 5. GPU PoW checkpoint (stratum) + PoS finality + rewards + NFT drop + L1 anchor ----------
+{
+  const header = Buffer.from('63543d3913fe56e6720c5e61e8d208d05582875822628f483279a3e8d9c9a8b3', 'hex');
+  const nonce = Buffer.from('88a23b0033eb959b', 'hex');
+  const mixHash = Buffer.from('89732e5ff8711c32558a308fc4b8ee77416038a70995670e3eb84cbdead2e337', 'hex');
+  assert.equal(POW_ALGO, 'kawpow');
+  assert.equal(kawpowSeedHash(0).toString('hex'), '0'.repeat(64));
+  assert.equal(kawpowSeedHash(7500).toString('hex'), '290decd9548b62a8d60345a988386fc84ba6bc95484008f6362f93160ef3e563');
+  assert.equal(
+    powhash.kawpow(header, nonce, mixHash).toString('hex'),
+    '0000000718ba5143286c46f44eee668fdf59b8eba810df21e4e2f4ec9538fc20'
+  );
+  const work = kawpowWork(header.toString('hex'), nonce.toString('hex'), 0);
+  assert.equal(work.hash.toString('hex'), powhash.kawpow(header, nonce, work.mixHash).toString('hex'));
+  assert.equal(targetHex(POW_SHARE_DIFFICULTY).length, 64);
+  ok('KawPow reference result and light-cache work produce validator-compatible mix hashes');
+}
 class Miner {
   constructor(address) {
     this.address = address;
     this.jobs = [];
     this.buf = '';
+    this.shareDifficulty = POW_SHARE_DIFFICULTY;
+    this.sealDifficulty = POW_SEAL_DIFFICULTY;
     this.sock = net.connect(stratum.port, '127.0.0.1');
     this.sock.setEncoding('utf8');
     this.sock.on('data', (d) => {
@@ -212,8 +235,14 @@ class Miner {
       while ((i = this.buf.indexOf('\n')) >= 0) {
         const m = JSON.parse(this.buf.slice(0, i));
         this.buf = this.buf.slice(i + 1);
-        if (m.method === 'mining.set_target') this.shareDiff = BigInt(m.params[0]);
-        if (m.method === 'mining.notify') this.jobs.push({ jobId: m.params[0], header: m.params[1], epoch: m.params[2], sealDiff: BigInt(m.params[3]) });
+        if (m.method === 'mining.set_target') this.shareTarget = BigInt(`0x${m.params[0]}`);
+        if (m.method === 'mining.notify') {
+          this.jobs.push({
+            jobId: m.params[0], header: m.params[1], seedHash: m.params[2],
+            shareTarget: BigInt(`0x${m.params[3]}`), epoch: Number(m.params[0].split(':')[0]),
+            height: Number(m.params[5]), bits: m.params[6]
+          });
+        }
       }
     });
     this.sock.write(JSON.stringify({ id: 1, method: 'mining.subscribe', params: ['test/1.0'] }) + '\n');
@@ -221,15 +250,26 @@ class Miner {
   }
   async mine(epoch) {
     const job = await until(() => this.jobs.find((j) => j.epoch === epoch), 20000, `stratum job for epoch ${epoch}`);
+    assert.equal(job.seedHash, kawpowSeedHash(job.height).toString('hex'));
+    assert.equal(job.shareTarget, BigInt(`0x${targetHex(this.shareDifficulty)}`));
+    assert.match(job.bits, /^[0-9a-f]{8}$/);
+    const invalidMix = consensus.submitShare({
+      jobId: job.jobId, nonce: '0', headerHash: job.header, mixHash: '0'.repeat(64), prover: this.address
+    });
+    assert.equal(invalidMix.accepted, false);
+    assert.equal(invalidMix.error, 'invalid KawPow mix hash');
     let n = 0;
     let shares = 0;
     for (;;) {
       const nonce = u64le(n++).toString('hex');
-      const h = powHash(job.header, nonce);
-      if (!meetsDifficulty(h, this.shareDiff)) continue;
-      this.sock.write(JSON.stringify({ id: 100 + n, method: 'mining.submit', params: [`${this.address}.rig1`, job.jobId, nonce] }) + '\n');
+      const { hash, mixHash } = kawpowWork(job.header, nonce, job.height);
+      if (!meetsDifficulty(hash, this.shareDifficulty)) continue;
+      this.sock.write(JSON.stringify({
+        id: 100 + n, method: 'mining.submit',
+        params: [`${this.address}.rig1`, job.jobId, nonce, job.header, mixHash.toString('hex')]
+      }) + '\n');
       shares++;
-      if (meetsDifficulty(h, job.sealDiff)) return { shares, nonce };
+      if (meetsDifficulty(hash, this.sealDifficulty)) return { shares, nonce };
     }
   }
 }

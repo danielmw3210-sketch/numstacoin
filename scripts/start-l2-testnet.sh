@@ -19,6 +19,11 @@ if [[ "$DATA_DIR" == "$HOME/.bitmonero" || "$DATA_DIR" == "$HOME/.numista" ]]; t
   exit 1
 fi
 
+if ! (cd "$ROOT/server/l2-solana" && node --input-type=commonjs -e "require('node-powhash')"); then
+  echo "The KawPow verifier is not installed. Run: npm ci --prefix '$ROOT/server/l2-solana'" >&2
+  exit 1
+fi
+
 for port in 48080 48081 48082 48083; do
   if node -e 'const s=require("net").connect(Number(process.argv[1]),"127.0.0.1"); s.once("connect",()=>process.exit(0)); s.once("error",()=>process.exit(1)); setTimeout(()=>process.exit(1),500)' "$port"; then
     echo "Refusing to start: live production port $port is already listening." >&2

@@ -12,6 +12,7 @@ Requirements: Node.js 22.13+ (uses built-in `node:sqlite`), a built experimental
 
 ```bash
 # From the Numista repo. Override MONEROD_BIN if your build output differs.
+npm ci --prefix server/l2-solana
 MONEROD_BIN="$PWD/build/Linux/release/bin/monerod" scripts/start-l2-testnet.sh
 node scripts/check-l2-testnet.mjs
 node scripts/check-l2-testnet.mjs --require-hf-v2
@@ -58,15 +59,15 @@ Wallet RPC is loopback-only on `58083`, with an empty password for this experime
 | `crypto.js` | Ed25519 keys/signatures, `numL2_` addresses, base58, PDA derivation, canonical encoding, Merkle proofs and hashes. |
 | `tx.js` | `ix()` instruction helper and signed transaction construction. |
 | `consensus.js` | Stake-weighted PoS leaders, checkpoint scheduling, GPU PoW sealing, validator attestations, rewards/NFT drops and L1 anchoring. |
-| `pow.js` | SHA-256d placeholder share/seal work validation. It is not KawPow/Ethash GPU mining. |
-| `stratum.js` | TCP JSON-lines `mining.subscribe`, `mining.authorize`, `mining.submit`; miner/prover stats. |
+| `pow.js` | Pinned native KawPow light-cache verification, seed hashes, target conversion, and mix-hash validation. |
+| `stratum.js` | TCP JSON-lines KawPow Stratum `mining.subscribe`, `mining.authorize`, `mining.submit`; miner/prover stats. |
 | `bridge.js` | Payment-ID deposit address mapping, confirmation-based credit, anchored exit payouts, L1 NFT receipt prototype. |
 | `l1.js` | `MockL1` for tests and `RpcL1Client` for daemon/wallet-RPC calls. |
 | `game.js` | Rules-agnostic game action/document query helpers and patch ownership validation. |
 | `rpc.js` | Solana-style JSON-RPC, REST, WebSocket, static panel and `X-Game-Layer` routing middleware. |
 | `test-solana-l2.mjs` | End-to-end mock-L1 test for deposits/withdrawals, PoS/PoW, royalties, game API, state roots and RPC. |
-| `package.json` | ESM package scripts (`start`, `test`) and Node requirement; no npm dependencies. |
-| `.gitignore` | Excludes generated `data/` and SQLite database files. |
+| `package.json` | ESM package scripts (`start`, `test`), Node requirement, and pinned KawPow verifier dependencies. |
+| `.gitignore` | Excludes generated `data/`, SQLite database files, and installed `node_modules/`. |
 | `ui/index.html` | Standalone preview page for the experiment panel. |
 | `ui/l2-experiment.js` | Feature-gated layer switcher, explorer, staking, prover, NFT and bridge panels. |
 
@@ -141,7 +142,7 @@ The component returns `null` when disabled; it does not replace existing screens
 * Slots are configured at 1000 ms. The admin is the persistent genesis treasury address shown by the L2 server; every slot credits `10 * 10^12` atomic units (10 L2-NUM). This is unbacked issuance. The testnet health check confirms the latest block has the reward event.
 * User L1 deposits are credited 1:1 only after the configured confirmation count. Withdrawals burn L2-NUM, require a completed L1 anchor for their epoch, and are capped by bridge backing (`deposited - withdrawn`). Admin, GPU bonus and faucet issuance cannot create L1 withdrawal backing. Use the actual L1 wallet bridge only with a dedicated testnet wallet; mock mode is for tests.
 * PoS validators use `Stake` instructions `stake_deposit`, `stake_delegate`, `stake_unstake`, `stake_withdraw`; active stake determines leader weight and attestations must meet the configured quorum. Delegated unstake has an epoch cooldown.
-* GPU workers connect to `stratum+tcp://HOST:3335`, authorize as `numL2_<address>.worker`, and submit shares with `mining.submit`. PoS/PoW rewards default to 50/50; the sealer gets a fixed bonus and a GPU-work NFT. The current SHA-256d PoW is a protocol/wire prototype, not GPU-compatible KawPow.
+* External KawPow GPU miners connect to `stratum+tcp://HOST:3335`, authorize as `numL2_<address>.worker`, and submit `[worker,jobId,nonce,headerHash,mixHash]`. The L2 server verifies each submitted KawPow mix with a pinned native light-cache implementation; GPU hashing is done by the external miner. The verifier currently supports Linux/macOS. PoS/PoW rewards default to 50/50; the sealer gets a fixed bonus and a GPU-work NFT. Physical GPU-miner compatibility has not yet been verified.
 * Default collection-mint royalty is selected by the collection creator; e.g. `royaltyBps: 1000` is 10%. Sales must use atomic `swap` for royalty enforcement. Plain `transfer` is a gift and does not charge a royalty.
 
 Signed instruction examples (atomic values are decimal strings):
@@ -293,18 +294,21 @@ message is JSON followed by a newline:
 ```json
 {"id":1,"method":"mining.subscribe","params":["agent/1.0"]}
 {"id":2,"method":"mining.authorize","params":["numL2_<prover>.worker","x"]}
-{"id":3,"method":"mining.submit","params":["numL2_<prover>.worker","<job-id>","<nonce-hex>"]}
+{"id":3,"method":"mining.submit","params":["numL2_<prover>.worker","<job-id>","<nonce-hex>","<header-hash>","<mix-hash>"]}
 ```
 
 Subscribe response:
-`{"id":1,"result":[[["mining.notify","numl2"]],"extranonce",8],"error":null}`.
+`{"id":1,"result":[[["mining.notify","numl2"]],"<extranonce1>",8],"error":null}`.
 Authorization and accepted shares reply with
 `{"id":2,"result":true,"error":null}` and
 `{"id":3,"result":true,"error":null}`. Active work is sent as
-`{"id":null,"method":"mining.set_target","params":["<share-difficulty>"]}`
-and `{"id":null,"method":"mining.notify","params":["<job-id>","<header>",<epoch>,"<seal-difficulty>","<algo>"]}`.
-Rejected shares have `result:false` and an error tuple. The current proof
-algorithm is prototype SHA-256d, not KawPow.
+`{"id":null,"method":"mining.set_target","params":["<64-hex-share-target>"]}`
+and `{"id":null,"method":"mining.notify","params":["<job-id>","<header-hash>","<seed-hash>","<64-hex-share-target>",true,<height>,"<bits>"]}`.
+Submit a KawPow share with
+`{"id":3,"method":"mining.submit","params":["numL2_<prover>.worker","<job-id>","<nonce-hex>","<header-hash>","<mix-hash>"]}`.
+The verifier recomputes the mix hash and share result at the advertised height.
+Rejected or stale shares have `result:false` and an error tuple. GPU hashing
+is external; the L2 server validates the GPU miner's submitted proof.
 
 NFT instruction examples (a `royaltyBps` value of `1000` configures a 10%
 creator royalty for that collection):
@@ -344,4 +348,4 @@ On the WebSocket `/ws`, `slotSubscribe` is acknowledged with
 
 ## 6. Important prototype limits
 
-L1 anchor/exit RPCs need the experimental C++ patch and wallet RPC; no real-daemon bridge run is claimed here. The hardfork patch has no dedicated `BRIDGE_DEPOSIT` tag; deposits currently use integrated payment IDs. L1 RingCT amounts prevent consensus-enforced royalties. PoW is placeholder SHA-256d; the first L1 anchor authority is trust-on-first-use; NFT bridge key linking is a prototype. Review [`docs/PROTOCOL_SPEC_V2.md`](docs/PROTOCOL_SPEC_V2.md) before treating this as production-ready.
+L1 anchor/exit RPCs need the experimental C++ patch and wallet RPC; no real-daemon bridge run is claimed here. The hardfork patch has no dedicated `BRIDGE_DEPOSIT` tag; deposits currently use integrated payment IDs. L1 RingCT amounts prevent consensus-enforced royalties. KawPow verification uses a pinned native light-cache dependency, but physical GPU miners and production mining operations have not been verified. The first L1 anchor authority is trust-on-first-use; NFT bridge key linking is a prototype. Review [`docs/PROTOCOL_SPEC_V2.md`](docs/PROTOCOL_SPEC_V2.md) before treating this as production-ready.

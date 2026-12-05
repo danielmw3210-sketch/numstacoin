@@ -4,9 +4,19 @@
   "private": true,
   "type": "module",
   "description": "Experimental Solana-style transparent L2 with hybrid GPU-PoW + PoS consensus and a privacy bridge to Numista L1",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node test-solana-l2.mjs"
+  },
+  "dependencies": {
+    "js-sha3": "0.16.0",
+    "node-powhash": "git+https://github.com/MoneroOcean/node-powhash.git#cf4be7e749e18e71b0483dab5798eb8ecc10322d"
+  },
+  "allowScripts": {
+    "github:MoneroOcean/node-powhash#cf4be7e749e18e71b0483dab5798eb8ecc10322d": true,
+    "blake2@5.0.1": true
   }
 }
