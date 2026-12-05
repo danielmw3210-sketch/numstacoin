@@ -122,16 +122,23 @@ require end-to-end validation.
 The Solana-style L2 runtime, isolated testnet launcher, and Hardfork v2
 testnet work are on the `exp/solana-l2-privacy-bridge` branch; they are not
 included in this `main` branch or its releases. On that branch,
-`node server/l2-solana/test-solana-l2.mjs` passed 13 test groups locally.
-This is prototype verification, not a production-readiness guarantee.
+`node server/l2-solana/test-solana-l2.mjs` passed all 14 test groups locally.
+Coverage includes one-second slots, 10 L2-NUM slot rewards, PoS staking,
+KawPow Stratum share verification on port `3335`, NFT royalties, game patches,
+state-root anchoring, and the L1↔L2 privacy bridge. This verifies the prototype
+test suite, not production readiness or live L1 bridge operations.
 
-The L2 Stratum service is **not compatible with KawPow/Ethash GPU miners**:
-`server/l2-solana/pow.js` currently validates a placeholder SHA-256d algorithm
-(`kawpow-lite/sha256d`). The GPU-work terminology and Stratum endpoint do not
-mean that real GPU mining has been implemented. The branch's
-`HF_V2_NFT_LAYER_TESTNET_HEIGHT=1` build setting is for an isolated testnet
-build only; a full C++ build, daemon run, and release workflow have not been
-verified here.
+The branch now verifies KawPow-compatible miner submissions against a native
+light-cache implementation; GPU hashing is performed by an external miner.
+The verifier package is GPL-3.0-or-later and currently supports Linux/macOS.
+Physical GPU-miner interoperability and Windows verifier support remain
+unverified. L2 accounts, balances, transactions, and state are transparent;
+the bridge does not carry L1 stealth-address or RingCT privacy into L2.
+
+The branch's `HF_V2_NFT_LAYER_TESTNET_HEIGHT=1` setting is for an isolated
+testnet build only. A complete C++ build, daemon runtime, native Windows
+verification, and release workflow have not been verified here. These
+experimental branch capabilities are not present in this `main` branch.
 
 For current Numista RPC connectivity and the implemented endpoint
 list, see the [game developer guide](gamedev.md).
